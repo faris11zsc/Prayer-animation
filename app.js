@@ -149,6 +149,7 @@ const schools = {
     rafBeforeRukuDetail: "Opening takbīr is shared; later lifts differ",
     rafAfterRuku: "Varies by school",
     rafAfterRukuDetail: "A recognized point of juristic difference",
+    rafAfterFirstTashahhud: "Varies by school",
     sitting: "Varies by school",
     sittingDetail: "Iftirāsh and tawarruk are both taught",
     finger: "Varies by school",
@@ -166,6 +167,7 @@ const schools = {
     rafBeforeRukuDetail: "The opening takbīr is the established raising point",
     rafAfterRuku: "No additional lift",
     rafAfterRukuDetail: "Rise with the transition takbīr and settle fully",
+    rafAfterFirstTashahhud: "No additional lift",
     sitting: "Iftirāsh in every sitting",
     sittingDetail: "Sit on the left foot with the right foot upright",
     finger: "Raise at lā ilāha; lower at illallāh",
@@ -183,6 +185,7 @@ const schools = {
     rafBeforeRukuDetail: "The well-known position raises at the opening takbīr",
     rafAfterRuku: "No additional lift",
     rafAfterRukuDetail: "Rise with composure and the transition wording",
+    rafAfterFirstTashahhud: "No additional lift",
     sitting: "Tawarruk in every sitting",
     sittingDetail: "A seated posture with the left foot brought beneath the right leg",
     finger: "Move gently side to side throughout",
@@ -200,6 +203,7 @@ const schools = {
     rafBeforeRukuDetail: "A Sunnah before rukūʿ with the transition takbīr",
     rafAfterRuku: "Raise both hands",
     rafAfterRukuDetail: "A Sunnah while rising from rukūʿ",
+    rafAfterFirstTashahhud: "Raise both hands",
     sitting: "Iftirāsh, then tawarruk at the final sitting",
     sittingDetail: "The final posture changes when there are two tashahhuds",
     finger: "Raise at illallāh and keep raised",
@@ -217,6 +221,7 @@ const schools = {
     rafBeforeRukuDetail: "A Sunnah before rukūʿ with the transition takbīr",
     rafAfterRuku: "Raise both hands",
     rafAfterRukuDetail: "A Sunnah while rising from rukūʿ",
+    rafAfterFirstTashahhud: "No additional lift (well-known position)",
     sitting: "Iftirāsh, then tawarruk in the final sitting of prayers with two tashahhuds",
     sittingDetail: "The final sitting differs from the first in longer prayers",
     finger: "Point when Allah is mentioned",
@@ -475,7 +480,11 @@ function schoolDescription(position, school) {
     return `${position.description} ${action}, according to this common ${school.shortLabel} summary.`;
   }
 
-  if (position.id === "tashahhud" || position.id === "salam") {
+  if (position.id === "tashahhud") {
+    return `${position.description} This lens teaches ${school.sitting.toLowerCase()}. After the first tashahhud, ${school.rafAfterFirstTashahhud.toLowerCase()}.`;
+  }
+
+  if (position.id === "salam") {
     return `${position.description} This lens teaches ${school.sitting.toLowerCase()}.`;
   }
 
@@ -493,9 +502,11 @@ function detailRows(position, school) {
     return ["•", "This frame", "The shared shape of the prayer"];
   })();
 
-  const second = state.school === "all"
-    ? ["✦", "Why it matters", "These details are established through different juristic readings"]
-    : ["i", "Teacher’s note", school.sittingDetail];
+  const second = position.id === "tashahhud"
+    ? ["↟", "Rise after first tashahhud", school.rafAfterFirstTashahhud]
+    : state.school === "all"
+      ? ["✦", "Why it matters", "These details are established through different juristic readings"]
+      : ["i", "Teacher’s note", school.sittingDetail];
 
   return [movement, second];
 }
