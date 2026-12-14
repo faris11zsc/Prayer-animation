@@ -267,10 +267,10 @@ export class PrayerRig {
   }
 
   /**
-   * Shared builder for Jalsa, Iftirash, Tawarruk, and Taslim sitting poses.
+   * Shared builder for Jalsa, Iftirash, Tawarruk, Iq'a', and Taslim sitting poses.
    */
   buildSittingPose({
-    tawarruk = false,
+    footStyle = 'iftirash', // 'iftirash' | 'tawarruk' | 'iqaa'
     slouch = false,
     rHandMode = 'relaxed',
     neckYawDeg = 0,
@@ -279,12 +279,18 @@ export class PrayerRig {
   } = {}) {
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-    if (tawarruk) {
+    if (footStyle === 'tawarruk') {
       // Left hip seated cleanly onto the mat; gentle pelvic roll to left seat
       this.root.position.set(0.04, -0.685, -0.12);
       this.rotChar('Bip01_Pelvis', -3, 0, 4);
       this.rotChar('Bip01_Spine', 7, 0, -2);
       this.rotChar('Bip01_Spine1', 3, 0, -2);
+    } else if (footStyle === 'iqaa') {
+      // Iq'a': both heels upright symmetrically side-by-side, buttocks settled neatly onto both heels
+      this.root.position.set(0, -0.618, -0.145);
+      this.rotChar('Bip01_Pelvis', -1, 0, 0);
+      this.rotChar('Bip01_Spine', 6, 0, 0);
+      this.rotChar('Bip01_Spine1', 3, 0, 0);
     } else {
       this.root.position.set(0, slouch ? -0.68 : -0.665, -0.12);
       this.rotChar('Bip01_Pelvis', slouch ? -14 : -2, 0, 0);
@@ -301,15 +307,19 @@ export class PrayerRig {
     // Crucial: anchor clavicles to chest BEFORE solving legs/arms
     this.stabilizeClaviclesToChest();
 
-    if (tawarruk) {
-      // Tawarruk: left knee flat on mat, left shin crosses cleanly under right leg so dark-socked
-      // left foot emerges visibly out to the right side (-X), while right foot stays upright.
-      this.solveLeg('L', V(-0.24, 0.056, -0.09), V(0.28, -0.18, 1), V(-0.88, -0.22, 0.38), V(0.22, 1, 0));
+    if (footStyle === 'tawarruk') {
+      // Tawarruk: left knee rests smoothly, bare left foot passes cleanly under right leg and emerges visibly out to right (-X)
+      this.solveLeg('L', V(-0.265, 0.052, -0.075), V(0.28, -0.24, 1), V(-0.88, -0.20, 0.40), V(0.22, 1, 0));
       this.solveLeg('R', V(-0.14, 0.155, -0.18), V(-0.14, -0.22, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
       this.rotChar('Bip01_R_Toe0', -64, 0, 0);
+    } else if (footStyle === 'iqaa') {
+      // Iq'a': both bare feet planted vertically on bent toes side-by-side behind buttocks
+      this.solveLeg('L', V(0.115, 0.158, -0.175), V(0.14, -0.20, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
+      this.solveLeg('R', V(-0.115, 0.158, -0.175), V(-0.14, -0.20, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
+      this.rotChar('Bip01_L_Toe0', -64, 0, 0);
+      this.rotChar('Bip01_R_Toe0', -64, 0, 0);
     } else {
-      // Iftirash: both knees grounded cleanly on mat; left foot laid flat beneath seat,
-      // right foot standing tall upright on bent toes pointing toward Qiblah.
+      // Iftirash: left bare foot laid flat sideways beneath seat, right bare foot upright on bent toes
       this.solveLeg('L', V(0.03, 0.056, -0.19), V(0.14, -0.18, 1), V(-0.92, -0.18, -0.35), V(0.18, 1, 0));
       this.solveLeg('R', V(-0.14, 0.155, -0.175), V(-0.14, -0.22, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
       this.rotChar('Bip01_R_Toe0', -64, 0, 0);
@@ -565,22 +575,31 @@ export class PrayerRig {
         break;
       }
       case 'jalsa_iftirash':
-        this.buildSittingPose({ tawarruk: false, rHandMode: 'relaxed' });
+        this.buildSittingPose({ footStyle: 'iftirash', rHandMode: 'relaxed' });
+        break;
+      case 'jalsa_tawarruk':
+        this.buildSittingPose({ footStyle: 'tawarruk', rHandMode: 'relaxed' });
+        break;
+      case 'jalsa_iqaa':
+        this.buildSittingPose({ footStyle: 'iqaa', rHandMode: 'relaxed' });
         break;
       case 'tashahhud_iftirash':
-        this.buildSittingPose({ tawarruk: false, rHandMode: 'tashahhud' });
+        this.buildSittingPose({ footStyle: 'iftirash', rHandMode: 'tashahhud' });
         break;
       case 'jalsa_mistake':
-        this.buildSittingPose({ tawarruk: false, slouch: true, rHandMode: 'relaxed' });
+        this.buildSittingPose({ footStyle: 'iftirash', slouch: true, rHandMode: 'relaxed' });
         break;
       case 'tashahhud_tawarruk':
-        this.buildSittingPose({ tawarruk: true, rHandMode: 'tashahhud' });
+        this.buildSittingPose({ footStyle: 'tawarruk', rHandMode: 'tashahhud' });
+        break;
+      case 'tashahhud_iqaa':
+        this.buildSittingPose({ footStyle: 'iqaa', rHandMode: 'tashahhud' });
         break;
       case 'salam_iftirash_center':
-        this.buildSittingPose({ tawarruk: false, rHandMode: 'relaxed' });
+        this.buildSittingPose({ footStyle: 'iftirash', rHandMode: 'relaxed' });
         break;
       case 'salam_tawarruk_center':
-        this.buildSittingPose({ tawarruk: true, rHandMode: 'relaxed' });
+        this.buildSittingPose({ footStyle: 'tawarruk', rHandMode: 'relaxed' });
         break;
       case 'salam_iftirash_right':
       case 'salam_iftirash_left':
@@ -595,7 +614,7 @@ export class PrayerRig {
         const neckYaw = isMaliki ? -3 : (isRight ? -6 : 6);
         const headYaw = isMaliki ? -22 : (isRight ? -46 : 46);
         this.buildSittingPose({
-          tawarruk: isTaw,
+          footStyle: isTaw ? 'tawarruk' : 'iftirash',
           rHandMode: 'relaxed',
           spine2YawDeg: spineYaw,
           neckYawDeg: neckYaw,
@@ -613,7 +632,8 @@ export class PrayerRig {
       'stand', 'takbir', 'qiyam_low', 'qiyam_high', 'qiyam_sadl',
       'raf_mid', 'ruku', 'ruku_mistake', 'qawmah', 'qawmah_mistake',
       'descend_knees', 'descend_hands_maliki', 'sujud_approach', 'sujud', 'sujud_mistake',
-      'jalsa_iftirash', 'jalsa_mistake', 'tashahhud_iftirash', 'tashahhud_tawarruk',
+      'jalsa_iftirash', 'jalsa_tawarruk', 'jalsa_iqaa', 'jalsa_mistake',
+      'tashahhud_iftirash', 'tashahhud_tawarruk', 'tashahhud_iqaa',
       'salam_iftirash_center', 'salam_tawarruk_center',
       'salam_iftirash_right', 'salam_iftirash_left',
       'salam_tawarruk_right', 'salam_tawarruk_left', 'salam_maliki'
@@ -718,7 +738,13 @@ export class PrayerRig {
   }
 }
 
-export function resolvePoseForStep(stepId, school, showMistake = false) {
+export function resolvePoseForStep(stepId, school, showMistake = false, sittingOverride = 'auto') {
+  const applySittingStyle = (basePrefix, defaultPose) => {
+    if (sittingOverride && sittingOverride !== 'auto') {
+      return `${basePrefix}_${sittingOverride}`;
+    }
+    return defaultPose;
+  };
   switch (stepId) {
     case 'niyyah': return 'stand';
     case 'takbir': return 'takbir';
@@ -727,9 +753,12 @@ export function resolvePoseForStep(stepId, school, showMistake = false) {
     case 'qawmah': return showMistake ? 'qawmah_mistake' : 'qawmah';
     case 'sujud1':
     case 'sujud2': return showMistake ? 'sujud_mistake' : 'sujud';
-    case 'jalsa': return showMistake ? 'jalsa_mistake' : 'jalsa_iftirash';
-    case 'tashahhud1': return school.firstSittingPose;
-    case 'tashahhud2': return school.finalSittingPose;
+    case 'jalsa':
+      return showMistake ? 'jalsa_mistake' : applySittingStyle('jalsa', 'jalsa_iftirash');
+    case 'tashahhud1':
+      return applySittingStyle('tashahhud', school.firstSittingPose);
+    case 'tashahhud2':
+      return applySittingStyle('tashahhud', school.finalSittingPose);
     case 'salam':
       if (school.salamMode === 'one') return 'salam_maliki';
       return school.finalSittingPose.includes('tawarruk') ? 'salam_tawarruk_right' : 'salam_iftirash_right';
@@ -737,9 +766,8 @@ export function resolvePoseForStep(stepId, school, showMistake = false) {
   }
 }
 
-export function buildTransitionSequence(fromStepId, toStepId, school, showMistake = false) {
-  const startPose = resolvePoseForStep(fromStepId, school, false);
-  const endPose = resolvePoseForStep(toStepId, school, showMistake);
+export function buildTransitionSequence(fromStepId, toStepId, school, showMistake = false, sittingOverride = 'auto') {
+  const endPose = resolvePoseForStep(toStepId, school, showMistake, sittingOverride);
 
   if (fromStepId === toStepId) {
     return [{ pose: endPose, duration: 0.55 }];

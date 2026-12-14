@@ -131,6 +131,7 @@ export class PrayerStage {
     this.activeSchool = null;
     this.showMistake = false;
     this.showGuides = true;
+    this.sittingOverride = 'auto';
 
     this.initScene();
     this.loadModel();
@@ -267,6 +268,7 @@ export class PrayerStage {
               const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
               for (const m of mats) {
                 if (m.map) m.map.anisotropy = 4;
+                m.side = THREE.DoubleSide;
               }
             }
           }
@@ -302,20 +304,22 @@ export class PrayerStage {
       showMistake = false,
       immediate = false,
       autoCam = false,
-      camPreset = null
+      camPreset = null,
+      sittingOverride = 'auto'
     } = options;
 
     this.activeStepId = toStepId;
     this.activeSchool = school;
     this.showMistake = showMistake;
+    this.sittingOverride = sittingOverride;
     this.fingerMode = (toStepId === 'tashahhud1' || toStepId === 'tashahhud2') ? school.fingerMode : 'static';
 
     if (!this.rig) {
-      this.currentPose = resolvePoseForStep(toStepId, school, showMistake);
+      this.currentPose = resolvePoseForStep(toStepId, school, showMistake, sittingOverride);
       return;
     }
 
-    const endPose = resolvePoseForStep(toStepId, school, showMistake);
+    const endPose = resolvePoseForStep(toStepId, school, showMistake, sittingOverride);
     if (immediate) {
       this.queue = [];
       this.currentPose = endPose;
@@ -325,13 +329,13 @@ export class PrayerStage {
     } else if (toStepId === 'salam' && fromStepId === 'salam') {
       // Switching schools on Salām cleanly demonstrates 1-salām (Mālikī) vs 2-salām (Jumhūr)
       this.segStartPose = this.rig.captureSnapshot();
-      this.queue = buildTransitionSequence('tashahhud2', 'salam', school, false);
+      this.queue = buildTransitionSequence('tashahhud2', 'salam', school, false, sittingOverride);
       this.segElapsed = 0;
     } else {
       // Capture exact current live bone state so rapid clicks or reversals never snap/jerk!
       this.segStartPose = this.rig.captureSnapshot();
       this.currentPose = endPose;
-      this.queue = buildTransitionSequence(fromStepId, toStepId, school, showMistake);
+      this.queue = buildTransitionSequence(fromStepId, toStepId, school, showMistake, sittingOverride);
       this.segElapsed = 0;
     }
 
@@ -364,7 +368,7 @@ export class PrayerStage {
       this.segElapsed = 0;
     } else if (stepId === 'jalsa') {
       this.segStartPose = 'sujud';
-      this.queue = buildTransitionSequence('sujud1', 'jalsa', school, showMistake);
+      this.queue = buildTransitionSequence('sujud1', 'jalsa', school, showMistake, this.sittingOverride);
       this.segElapsed = 0;
     } else if (stepId === 'takbir') {
       this.segStartPose = 'stand';
@@ -372,7 +376,7 @@ export class PrayerStage {
       this.segElapsed = 0;
     } else if (stepId === 'tashahhud1' || stepId === 'tashahhud2') {
       this.segStartPose = 'sujud';
-      this.queue = buildTransitionSequence('sujud2', stepId, school, false);
+      this.queue = buildTransitionSequence('sujud2', stepId, school, false, this.sittingOverride);
       this.segElapsed = 0;
     } else {
       this.segStartPose = 'stand';
@@ -420,6 +424,18 @@ export class PrayerStage {
       case 'rear':
         pos = new THREE.Vector3(-0.98, isSitting ? 0.56 : isSujud ? 0.60 : 1.15, isSitting ? -1.62 : -1.72);
         target = new THREE.Vector3(isSitting ? -0.08 : 0, isSitting ? 0.22 : isSujud ? 0.24 : 0.72, -0.06);
+        break;
+      case 'feet':
+        if (isSujud) {
+          pos = new THREE.Vector3(-0.68, 0.36, -1.10);
+          target = new THREE.Vector3(0, 0.14, -0.34);
+        } else if (isSitting) {
+          pos = new THREE.Vector3(-0.74, 0.36, -1.06);
+          target = new THREE.Vector3(-0.06, 0.14, -0.15);
+        } else {
+          pos = new THREE.Vector3(0.55, 0.34, 0.96);
+          target = new THREE.Vector3(0, 0.08, 0.02);
+        }
         break;
       case 'hands':
         if (this.activeStepId === 'tashahhud1' || this.activeStepId === 'tashahhud2' || this.activeStepId === 'jalsa' || this.activeStepId === 'salam') {
@@ -489,16 +505,30 @@ export class PrayerStage {
       } else {
         specs.push({ bone: 'Bip01_L_Forearm', label: 'Elbows lifted clear', tone: 'teal', dx: 24, dy: -36 });
         specs.push({ bone: 'Bip01_MNose', label: 'Forehead & nose on mat', tone: 'gold', dx: 55, dy: 24 });
-        specs.push({ bone: 'Bip01_L_Toe0', label: 'Toes bent to Qiblah', tone: 'teal', dx: -10, dy: -26 });
+        specs.push({ bone: 'Bip01_L_Toe0', label: 'Bare toes bent to Qiblah', tone: 'teal', dx: -10, dy: -26 });
       }
     } else if (sid === 'jalsa') {
-      specs.push({ bone: 'Bip01_L_Foot', label: 'Iftirāsh · Sit on left foot', tone: 'teal', dx: -25, dy: -16 });
-      specs.push({ bone: 'Bip01_R_Toe0', label: 'Right toes toward Qiblah', tone: 'gold', dx: 35, dy: 18 });
+      const pose = resolvePoseForStep(sid, this.activeSchool, this.showMistake, this.sittingOverride);
+      if (pose.includes('iqaa')) {
+        specs.push({ bone: 'Bip01_L_Foot', label: 'Iqʿāʾ · Both heels upright', tone: 'teal', dx: -25, dy: -16 });
+        specs.push({ bone: 'Bip01_R_Toe0', label: 'All toes bent to Qiblah', tone: 'gold', dx: 35, dy: 18 });
+      } else if (pose.includes('tawarruk')) {
+        specs.push({ bone: 'Bip01_L_Foot', label: 'Tawarruk · Bare left foot tucked right', tone: 'teal', dx: -20, dy: 14 });
+        specs.push({ bone: 'Bip01_R_Toe0', label: 'Right bare toes to Qiblah', tone: 'gold', dx: 35, dy: 18 });
+      } else {
+        specs.push({ bone: 'Bip01_L_Foot', label: 'Iftirāsh · Sit on flat left foot', tone: 'teal', dx: -25, dy: -16 });
+        specs.push({ bone: 'Bip01_R_Toe0', label: 'Right bare toes toward Qiblah', tone: 'gold', dx: 35, dy: 18 });
+      }
     } else if (sid === 'tashahhud1' || sid === 'tashahhud2') {
-      const pose = resolvePoseForStep(sid, this.activeSchool, false);
+      const pose = resolvePoseForStep(sid, this.activeSchool, false, this.sittingOverride);
+      const footLbl = pose.includes('iqaa')
+        ? 'Iqʿāʾ · Both upright heels'
+        : pose.includes('tawarruk')
+          ? 'Tawarruk · Left foot tucked right'
+          : 'Iftirāsh · Left foot flat';
       specs.push({
         bone: 'Bip01_L_Foot',
-        label: pose.includes('tawarruk') ? 'Tawarruk · Left foot tucked right' : 'Iftirāsh · Left foot flat',
+        label: footLbl,
         tone: 'teal',
         dx: -20,
         dy: 14

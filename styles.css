@@ -183,7 +183,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 12px;
   padding: 12px 18px;
   background: linear-gradient(to right, #fdfbf7, #f7f3ea);
   border-bottom: 1px solid var(--sand-200);
@@ -214,6 +215,7 @@ body {
 .stage-toggles {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -404,14 +406,14 @@ body {
 /* CAMERA PRESET BAR */
 .camera-bar {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  right: 12px;
+  bottom: 12px;
   z-index: 7;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
-  max-width: 60%;
+  gap: 5px;
+  max-width: 74%;
 }
 
 .cam-btn {
@@ -419,10 +421,10 @@ body {
   border: 1px solid rgba(19, 33, 32, 0.18);
   background: rgba(255, 255, 255, 0.92);
   color: var(--ink-900);
-  padding: 6px 10px;
+  padding: 5px 9px;
   border-radius: 8px;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
   backdrop-filter: blur(6px);
@@ -903,6 +905,73 @@ body {
   color: var(--ink-600);
 }
 
+/* BAREFOOT SITTING POSTURE LIVE SWITCHER BAR */
+.foot-lens-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(90deg, #eff6f4 0%, #f8f3e8 100%);
+  border-top: 1px solid var(--sand-200);
+  border-bottom: 1px solid var(--sand-200);
+}
+.foot-lens-bar[hidden] {
+  display: none;
+}
+.foot-lens-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.foot-lens-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--emerald-900);
+}
+.foot-lens-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.foot-lens-btn,
+.foot-zoom-btn {
+  appearance: none;
+  border: 1px solid #c9d9d4;
+  background: #fff;
+  color: var(--emerald-900);
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.foot-lens-btn:hover,
+.foot-zoom-btn:hover {
+  border-color: var(--emerald-700);
+  background: #f2f9f7;
+}
+.foot-lens-btn.is-active {
+  background: var(--emerald-900);
+  border-color: var(--emerald-900);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(13, 59, 55, 0.22);
+}
+.foot-zoom-btn {
+  border-color: #d7be8a;
+  background: #fcf7eb;
+  color: #6a4810;
+}
+.foot-zoom-btn:hover {
+  background: #f4e6c8;
+  border-color: var(--gold-500);
+}
+
 /* INLINE STUDIO HD PLATE PREVIEW */
 .inline-plate-card {
   appearance: none;
@@ -1138,6 +1207,13 @@ body.is-presenting .viewport-wrap {
   .topbar {
     padding: 10px 14px;
     flex-wrap: wrap;
+  }
+  .stage-header {
+    padding: 10px 12px;
+  }
+  .stage-chip-btn {
+    padding: 6px 9px;
+    font-size: 0.74rem;
   }
   .studio-workspace {
     padding: 12px;

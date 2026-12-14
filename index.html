@@ -105,11 +105,28 @@
               <button class="cam-btn" data-cam="front" type="button">Front</button>
               <button class="cam-btn" data-cam="side" type="button">Side</button>
               <button class="cam-btn" data-cam="rear" type="button">Rear / Feet</button>
+              <button class="cam-btn" data-cam="feet" type="button">Feet Focus</button>
               <button class="cam-btn" data-cam="hands" type="button">Hands</button>
               <button class="cam-btn" data-cam="top" type="button">Top</button>
             </div>
 
             <div class="orbit-hint">Drag to rotate 360° · Scroll to zoom</div>
+          </div>
+
+          <!-- Sitting Foot Posture Live Switcher (visible on Steps 07, 09, 10) -->
+          <div class="foot-lens-bar" id="footLensBar" hidden>
+            <div class="foot-lens-left">
+              <span class="foot-lens-label">Barefoot Sitting Posture:</span>
+              <div class="foot-lens-pills" role="group" aria-label="Compare sitting foot positions live">
+                <button class="foot-lens-btn is-active" data-foot-lens="auto" type="button">School Default</button>
+                <button class="foot-lens-btn" data-foot-lens="iftirash" type="button">Iftirāsh · افتراش</button>
+                <button class="foot-lens-btn" data-foot-lens="tawarruk" type="button">Tawarruk · تورك</button>
+                <button class="foot-lens-btn" data-foot-lens="iqaa" type="button">Iqʿāʾ · إقعاء</button>
+              </div>
+            </div>
+            <button class="foot-zoom-btn" id="quickFeetCamBtn" type="button" title="Zoom directly to close-up view of both bare feet">
+              🔍 Focus Feet
+            </button>
           </div>
 
           <!-- Progress Scrubber Bar -->
@@ -271,9 +288,12 @@
           <button class="modal-close" id="detailCloseBtn" type="button" aria-label="Close HD reference plates">✕</button>
         </div>
         <div class="detail-tabs" id="detailTabs" role="tablist" aria-label="Choose anatomical plate">
-          <button class="detail-tab is-active" data-plate="feet" type="button">Sitting Feet (Iftirāsh vs Tawarruk)</button>
-          <button class="detail-tab" data-plate="hands" type="button">Lap Hands &amp; Tashahhud Ring Grip</button>
-          <button class="detail-tab" data-plate="stance" type="button">Qiyām &amp; Sujūd Close-Up</button>
+          <button class="detail-tab is-active" data-plate="feet" type="button">Sitting Feet (Iftirāsh · Tawarruk · Iqʿāʾ)</button>
+          <button class="detail-tab" data-plate="hands" type="button">Lap Hands &amp; Tashahhud Grip</button>
+          <button class="detail-tab" data-plate="takbirQiyam" type="button">Takbīr &amp; Qiyām Grip</button>
+          <button class="detail-tab" data-plate="rukuQawmah" type="button">Rukūʿ &amp; Qawmah</button>
+          <button class="detail-tab" data-plate="sujudBarefoot" type="button">Sujūd (7 Limbs · Bare Feet)</button>
+          <button class="detail-tab" data-plate="taslim" type="button">Taslīm Closing</button>
         </div>
         <div class="detail-stage">
           <img id="detailPlateImg" src="./assets/sitting-feet-guide.jpg" alt="Sitting foot postures anatomical reference" />

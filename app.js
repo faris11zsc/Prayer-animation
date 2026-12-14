@@ -7,9 +7,9 @@ const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const STUDIO_PLATES = {
   feet: {
     id: 'feet',
-    title: 'Sitting Feet & Legs · Iftirāsh vs. Tawarruk',
+    title: 'Sitting Feet Trio · Iftirāsh · Tawarruk · Iqʿāʾ (إقعاء)',
     src: './assets/sitting-feet-guide.jpg',
-    caption: 'Rear-3/4 view showing Iftirāsh (sit flat on left foot while right toes bend forward) versus Tawarruk (left hip on mat with left foot sliding clearly out past the right ankle).'
+    caption: 'Barefoot rear-3/4 comparison of all three sitting postures: Iftirāsh (flat left foot, right upright), Tawarruk (seat on mat, left bare foot emerging right), and Sunnah Iqʿāʾ (both bare heels vertical side-by-side).'
   },
   hands: {
     id: 'hands',
@@ -17,20 +17,40 @@ const STUDIO_PLATES = {
     src: './assets/lap-hands-guide.jpg',
     caption: 'Close-up of palms laid flat onto the thighs/knees in Jalsa & Taslīm versus the right ring grip (53 / ḥalqah) with pointing index finger in Tashahhud.'
   },
-  stance: {
-    id: 'stance',
-    title: 'Qiyām Grip & Sujūd 7-Limb Contact',
-    src: './assets/qiyam-sujud-guide.jpg',
-    caption: 'Close-up of Qabḍ hand placement while standing alongside lifted elbows, flat palms, grounded forehead/nose, and curled toes in Sujūd.'
+  takbirQiyam: {
+    id: 'takbirQiyam',
+    title: 'Opening Takbīr & Standing Qiyām (Qabḍ vs Sadl)',
+    src: './assets/takbir-qiyam-guide.jpg',
+    caption: 'Palms open facing the Qiblah during Takbīrat al-Iḥrām, transitioning into right palm grasping the left wrist in Qiyām (Qabḍ) versus hanging at sides (Mālikī Sadl).'
+  },
+  rukuQawmah: {
+    id: 'rukuQawmah',
+    title: 'Rukūʿ (90° Level Spine) & Upright Qawmah',
+    src: './assets/ruku-qawmah-guide.jpg',
+    caption: 'Barefoot side-3/4 view showing flat horizontal back aligned with the head, straight legs, open palms grasping knees in Rukūʿ, and rising completely upright in Qawmah.'
+  },
+  sujudBarefoot: {
+    id: 'sujudBarefoot',
+    title: 'Sujūd · 7 Limbs & Bare Curled Toes',
+    src: './assets/sujud-barefoot-guide.jpg',
+    caption: 'Barefoot 7-limb prostration contact: forehead + nose on mat, palms flat beside ears, elbows lifted clear, knees down, and bare heels upright with all toes bent toward Qiblah.'
+  },
+  taslim: {
+    id: 'taslim',
+    title: 'Closing Taslīm · Two Salāms vs Mālikī Single Salām',
+    src: './assets/taslim-guide.jpg',
+    caption: 'Torso and both palms stay still resting flat on the thighs/knees while the head turns calmly to the right shoulder then smoothly to the left (Jumhūr) or once front-right (Mālikī).'
   }
 };
 
 function preferredPlateForStep(stepId) {
-  if (stepId === 'jalsa' || stepId === 'salam') return 'hands';
+  if (stepId === 'niyyah' || stepId === 'takbir' || stepId === 'qiyam') return 'takbirQiyam';
+  if (stepId === 'ruku' || stepId === 'qawmah') return 'rukuQawmah';
+  if (stepId === 'sujud1' || stepId === 'sujud2') return 'sujudBarefoot';
+  if (stepId === 'jalsa' || stepId === 'tashahhud2') return 'feet';
   if (stepId === 'tashahhud1') return 'hands';
-  if (stepId === 'tashahhud2') return 'feet';
-  if (stepId === 'qiyam' || stepId === 'sujud1' || stepId === 'sujud2') return 'stance';
-  return null;
+  if (stepId === 'salam') return 'taslim';
+  return 'feet';
 }
 
 const state = {
@@ -43,6 +63,7 @@ const state = {
   activeCam: 'threeQuarter',
   showMistake: false,
   showGuides: true,
+  sittingOverride: 'auto',
   activePlate: 'feet',
   toastTimer: null
 };
@@ -98,6 +119,8 @@ const el = {
   inlinePlateCard: $('#inlinePlateCard'),
   inlinePlateImg: $('#inlinePlateImg'),
   inlinePlateTitle: $('#inlinePlateTitle'),
+  footLensBar: $('#footLensBar'),
+  quickFeetCamBtn: $('#quickFeetCamBtn'),
   toast: $('#toast')
 };
 
@@ -235,6 +258,14 @@ function renderUI() {
   $$('.cam-btn').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.cam === state.activeCam);
   });
+
+  const hasFootLens = ['jalsa', 'tashahhud1', 'tashahhud2'].includes(step.id);
+  el.footLensBar.hidden = !hasFootLens;
+  if (hasFootLens) {
+    $$('.foot-lens-btn').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.footLens === state.sittingOverride);
+    });
+  }
 }
 
 function renderPlayState() {
@@ -250,6 +281,7 @@ function goToStep(nextIdx, options = {}) {
   const clamped = Math.max(0, Math.min(PRAYER_STEPS.length - 1, nextIdx));
   state.stepIndex = clamped;
   state.showMistake = false;
+  state.sittingOverride = 'auto';
   const nextStep = currentStep();
 
   if (state.autoCam) {
@@ -260,7 +292,8 @@ function goToStep(nextIdx, options = {}) {
   stage?.setState(prevStep.id, nextStep.id, currentSchool(), {
     showMistake: false,
     autoCam: state.autoCam,
-    camPreset: state.activeCam
+    camPreset: state.activeCam,
+    sittingOverride: state.sittingOverride
   });
 
   if (fromUser) {
@@ -321,14 +354,36 @@ function togglePlay() {
 
 function selectSchool(schoolId) {
   state.schoolId = schoolId;
+  state.sittingOverride = 'auto';
   const step = currentStep();
   const school = currentSchool();
   renderUI();
   stage?.setState(step.id, step.id, school, {
     showMistake: state.showMistake,
-    autoCam: false
+    autoCam: false,
+    sittingOverride: 'auto'
   });
   showToast(`${school.name} active`);
+}
+
+function selectFootLens(lens) {
+  state.sittingOverride = lens || 'auto';
+  state.showMistake = false;
+  const step = currentStep();
+  const school = currentSchool();
+  renderUI();
+  stage?.setState(step.id, step.id, school, {
+    showMistake: false,
+    autoCam: false,
+    sittingOverride: state.sittingOverride
+  });
+  const names = {
+    auto: `${school.short} default sitting posture`,
+    iftirash: 'Iftirāsh · Sitting on flat left foot',
+    tawarruk: 'Tawarruk · Seat on mat, left foot tucked right',
+    iqaa: 'Iqʿāʾ · Sitting upright on both bare heels'
+  };
+  showToast(names[state.sittingOverride] || names.auto);
 }
 
 function speakStep() {
@@ -391,7 +446,10 @@ function bindEvents() {
     if (!step.mistakeLabel) return;
     state.showMistake = !state.showMistake;
     renderUI();
-    stage?.setState(step.id, step.id, currentSchool(), { showMistake: state.showMistake });
+    stage?.setState(step.id, step.id, currentSchool(), {
+      showMistake: state.showMistake,
+      sittingOverride: state.sittingOverride
+    });
   });
 
   $$('.school-tab').forEach((tab) => {
@@ -404,6 +462,16 @@ function bindEvents() {
       renderUI();
       stage?.setCameraPreset(state.activeCam);
     });
+  });
+
+  $$('.foot-lens-btn').forEach((btn) => {
+    btn.addEventListener('click', () => selectFootLens(btn.dataset.footLens));
+  });
+
+  el.quickFeetCamBtn.addEventListener('click', () => {
+    state.activeCam = 'feet';
+    renderUI();
+    stage?.setCameraPreset('feet');
   });
 
   $$('.speed-btn').forEach((btn) => {
@@ -516,11 +584,20 @@ stage = new PrayerStage(el.canvasMount, {
       autoCam: true,
       camPreset: currentStep().defaultCam
     });
+    // Quietly cache remaining Studio HD Close-Up plates in background so switching tabs is instant
+    Object.values(STUDIO_PLATES).forEach((plate) => {
+      const preload = new Image();
+      preload.src = plate.src;
+    });
   },
   onError: () => {
     el.loaderText.textContent = 'Could not load 3D figure. Please serve over HTTP/HTTPS.';
   },
   onFrame: (pins) => {
     renderCallouts(pins);
+    if (!stage) return;
+    document.body.dataset.stageBusy = (stage.isBusy() || Boolean(stage.camAnim)) ? '1' : '0';
+    document.body.dataset.stagePose = stage.currentPose || '';
+    document.body.dataset.stageRem = String(stage.queue ? stage.queue.length : 0);
   }
 });
