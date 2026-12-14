@@ -228,8 +228,9 @@ export class PrayerRig {
       else if (mode === 'grasp') curlDeg = f === 0 ? 14 : 28;
       else if (mode === 'tashahhud_point') {
         if (f === 1) curlDeg = indexCurlDeg;
-        else if (f === 0) curlDeg = 34;
-        else curlDeg = 72;
+        else if (f === 0) curlDeg = 38;
+        else if (f === 2) curlDeg = 68;
+        else curlDeg = 76;
       }
       for (const s of segs) {
         const b = this.bones[prefix + s];
@@ -239,6 +240,109 @@ export class PrayerRig {
         b.quaternion.copy(this.restQ[prefix + s]).multiply(q);
       }
     }
+  }
+
+  /**
+   * Keeps both clavicles anchored to the ribcage orientation so rotating
+   * Bip01_Neck on this Biped rig never swings shoulders or lap hands sideways.
+   */
+  stabilizeClaviclesToChest() {
+    const chestBone = this.bones['Bip01_Spine2'];
+    if (!chestBone || !this.restWorldQ['Bip01_Spine2']) return;
+    chestBone.updateWorldMatrix(true, false);
+    const chestWQ = new THREE.Quaternion();
+    chestBone.getWorldQuaternion(chestWQ);
+    const chestDelta = chestWQ.multiply(this.restWorldQ['Bip01_Spine2'].clone().invert());
+
+    for (const cName of ['Bip01_L_Clavicle', 'Bip01_R_Clavicle']) {
+      const cb = this.bones[cName];
+      if (!cb || !cb.parent || !this.restWorldQ[cName]) continue;
+      cb.parent.updateWorldMatrix(true, false);
+      const pWQ = new THREE.Quaternion();
+      cb.parent.getWorldQuaternion(pWQ);
+      const targetWQ = chestDelta.clone().multiply(this.restWorldQ[cName]);
+      cb.quaternion.copy(pWQ).invert().multiply(targetWQ);
+      cb.updateMatrixWorld(true);
+    }
+  }
+
+  /**
+   * Shared builder for Jalsa, Iftirash, Tawarruk, and Taslim sitting poses.
+   */
+  buildSittingPose({
+    tawarruk = false,
+    slouch = false,
+    rHandMode = 'relaxed',
+    neckYawDeg = 0,
+    headYawDeg = 0,
+    spine2YawDeg = 0
+  } = {}) {
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+    if (tawarruk) {
+      // Left hip seated cleanly onto the mat; gentle pelvic roll to left seat
+      this.root.position.set(0.04, -0.685, -0.12);
+      this.rotChar('Bip01_Pelvis', -3, 0, 4);
+      this.rotChar('Bip01_Spine', 7, 0, -2);
+      this.rotChar('Bip01_Spine1', 3, 0, -2);
+    } else {
+      this.root.position.set(0, slouch ? -0.68 : -0.665, -0.12);
+      this.rotChar('Bip01_Pelvis', slouch ? -14 : -2, 0, 0);
+      this.rotChar('Bip01_Spine', slouch ? 20 : 6, 0, 0);
+      this.rotChar('Bip01_Spine1', slouch ? 14 : 3, 0, 0);
+    }
+
+    this.rotChar('Bip01_Spine2', slouch ? 6 : 1, spine2YawDeg, 0);
+    const lookPitch = slouch ? 14 : 9 + Math.abs(headYawDeg) * 0.04;
+    this.rotChar('Bip01_Neck', lookPitch, neckYawDeg, 0);
+    this.rotChar('Bip01_Head', slouch ? 16 : 9, headYawDeg, 0);
+    this.root.updateMatrixWorld(true);
+
+    // Crucial: anchor clavicles to chest BEFORE solving legs/arms
+    this.stabilizeClaviclesToChest();
+
+    if (tawarruk) {
+      // Tawarruk: left knee flat on mat, left shin crosses cleanly under right leg so dark-socked
+      // left foot emerges visibly out to the right side (-X), while right foot stays upright.
+      this.solveLeg('L', V(-0.24, 0.056, -0.09), V(0.28, -0.18, 1), V(-0.88, -0.22, 0.38), V(0.22, 1, 0));
+      this.solveLeg('R', V(-0.14, 0.155, -0.18), V(-0.14, -0.22, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
+      this.rotChar('Bip01_R_Toe0', -64, 0, 0);
+    } else {
+      // Iftirash: both knees grounded cleanly on mat; left foot laid flat beneath seat,
+      // right foot standing tall upright on bent toes pointing toward Qiblah.
+      this.solveLeg('L', V(0.03, 0.056, -0.19), V(0.14, -0.18, 1), V(-0.92, -0.18, -0.35), V(0.18, 1, 0));
+      this.solveLeg('R', V(-0.14, 0.155, -0.175), V(-0.14, -0.22, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
+      this.rotChar('Bip01_R_Toe0', -64, 0, 0);
+    }
+
+    const lk = this.jpos('Bip01_L_Calf');
+    const rk = this.jpos('Bip01_R_Calf');
+
+    // Left hand rests squarely palm-flat forward on top of the left thigh/knee curve
+    // Note: clavLiftDeg MUST be 0 so solveArm preserves stabilizeClaviclesToChest()!
+    this.solveArm(
+      'L',
+      V(lk.x + 0.005, lk.y + 0.105, lk.z - 0.048),
+      V(0.24, -0.32, -0.78),
+      V(0, -1, -0.18),
+      V(0, -0.32, 1),
+      0
+    );
+
+    const isPoint = rHandMode === 'tashahhud';
+    // Right hand either settles completely flat on right thigh/knee (Jalsa/Taslim)
+    // or rests wrist-grounded on right knee with gentle inward thumb-ring tilt (Tashahhud)
+    this.solveArm(
+      'R',
+      V(rk.x - 0.005, rk.y + (isPoint ? 0.112 : 0.105), rk.z - 0.048),
+      V(-0.24, -0.32, -0.78),
+      isPoint ? V(0.24, -0.95, -0.05) : V(0, -1, -0.18),
+      isPoint ? V(-0.08, 0.16, 1) : V(0, -0.32, 1),
+      0
+    );
+
+    this.applyFingers('L', 'relaxed');
+    this.applyFingers('R', isPoint ? 'tashahhud_point' : 'relaxed', -5);
   }
 
   captureSnapshot() {
@@ -461,77 +565,42 @@ export class PrayerRig {
         break;
       }
       case 'jalsa_iftirash':
-      case 'tashahhud_iftirash': {
-        this.root.position.set(0, -0.71, -0.12);
-        this.rotChar('Bip01_Pelvis', -3, 0, 0);
-        this.rotChar('Bip01_Spine', 6, 0, 0);
-        this.rotChar('Bip01_Spine1', 3, 0, 0);
-        this.rotChar('Bip01_Neck', 10, 0, 0);
-        this.rotChar('Bip01_Head', 10, 0, 0);
-        this.root.updateMatrixWorld(true);
-        this.solveLeg('L', V(0.06, 0.055, -0.15), V(0.08, -0.15, 1), V(-0.92, -0.2, -0.35), V(0.2, 1, 0));
-        this.solveLeg('R', V(-0.12, 0.165, -0.13), V(-0.08, -0.15, 1), V(0, -0.95, -0.2), V(0, 0.2, -0.95));
-        this.rotChar('Bip01_R_Toe0', -68, 0, 0);
-        const lk = this.jpos('Bip01_L_Calf');
-        const rk = this.jpos('Bip01_R_Calf');
-        const isTash = name === 'tashahhud_iftirash';
-        this.solveArm('L', V(lk.x + 0.02, lk.y + 0.13, lk.z - 0.08), V(0.32, -0.25, -0.65), V(0, -1, 0), V(0, -0.15, 1), 0);
-        this.solveArm('R', V(rk.x - 0.02, rk.y + 0.135, rk.z - 0.08), V(-0.32, -0.25, -0.65), isTash ? V(0.45, -0.85, 0) : V(0, -1, 0), isTash ? V(0, 0.22, 1) : V(0, -0.15, 1), 0);
-        this.applyFingers('L', 'relaxed');
-        this.applyFingers('R', isTash ? 'tashahhud_point' : 'relaxed', -4);
+        this.buildSittingPose({ tawarruk: false, rHandMode: 'relaxed' });
         break;
-      }
-      case 'jalsa_mistake': {
-        this.root.position.set(0, -0.71, -0.12);
-        this.rotChar('Bip01_Pelvis', -14, 0, 0);
-        this.rotChar('Bip01_Spine', 22, 0, 0);
-        this.rotChar('Bip01_Spine1', 16, 0, 0);
-        this.rotChar('Bip01_Neck', 14, 0, 0);
-        this.rotChar('Bip01_Head', 16, 0, 0);
-        this.root.updateMatrixWorld(true);
-        this.solveLeg('L', V(0.06, 0.055, -0.15), V(0.08, -0.15, 1), V(-0.92, -0.2, -0.35), V(0.2, 1, 0));
-        this.solveLeg('R', V(-0.12, 0.165, -0.13), V(-0.08, -0.15, 1), V(0, -0.95, -0.2), V(0, 0.2, -0.95));
-        this.rotChar('Bip01_R_Toe0', -68, 0, 0);
-        const lk = this.jpos('Bip01_L_Calf');
-        const rk = this.jpos('Bip01_R_Calf');
-        this.solveArm('L', V(lk.x + 0.02, lk.y + 0.13, lk.z - 0.08), V(0.32, -0.25, -0.65), V(0, -1, 0), V(0, -0.15, 1), 0);
-        this.solveArm('R', V(rk.x - 0.02, rk.y + 0.13, rk.z - 0.08), V(-0.32, -0.25, -0.65), V(0, -1, 0), V(0, -0.15, 1), 0);
-        this.applyFingers('L', 'relaxed');
-        this.applyFingers('R', 'relaxed');
+      case 'tashahhud_iftirash':
+        this.buildSittingPose({ tawarruk: false, rHandMode: 'tashahhud' });
         break;
-      }
-      case 'tashahhud_tawarruk': {
-        this.root.position.set(0.03, -0.74, -0.12);
-        this.rotChar('Bip01_Pelvis', -4, 0, 4);
-        this.rotChar('Bip01_Spine', 7, 0, -2);
-        this.rotChar('Bip01_Spine1', 3, 0, 0);
-        this.rotChar('Bip01_Neck', 10, 0, 0);
-        this.rotChar('Bip01_Head', 10, 0, 0);
-        this.root.updateMatrixWorld(true);
-        this.solveLeg('L', V(-0.18, 0.055, -0.02), V(0.25, -0.15, 1), V(-0.85, -0.25, 0.35), V(0.2, 1, 0));
-        this.solveLeg('R', V(-0.14, 0.165, -0.14), V(-0.1, -0.15, 1), V(0, -0.95, -0.2), V(0, 0.2, -0.95));
-        this.rotChar('Bip01_R_Toe0', -68, 0, 0);
-        const lk = this.jpos('Bip01_L_Calf');
-        const rk = this.jpos('Bip01_R_Calf');
-        this.solveArm('L', V(lk.x + 0.01, lk.y + 0.14, lk.z - 0.09), V(0.32, -0.25, -0.65), V(0, -1, 0), V(0, -0.15, 1), 0);
-        this.solveArm('R', V(rk.x - 0.02, rk.y + 0.15, rk.z - 0.09), V(-0.32, -0.25, -0.65), V(0.45, -0.85, 0), V(0, 0.22, 1), 0);
-        this.applyFingers('L', 'relaxed');
-        this.applyFingers('R', 'tashahhud_point', -4);
+      case 'jalsa_mistake':
+        this.buildSittingPose({ tawarruk: false, slouch: true, rHandMode: 'relaxed' });
         break;
-      }
+      case 'tashahhud_tawarruk':
+        this.buildSittingPose({ tawarruk: true, rHandMode: 'tashahhud' });
+        break;
+      case 'salam_iftirash_center':
+        this.buildSittingPose({ tawarruk: false, rHandMode: 'relaxed' });
+        break;
+      case 'salam_tawarruk_center':
+        this.buildSittingPose({ tawarruk: true, rHandMode: 'relaxed' });
+        break;
       case 'salam_iftirash_right':
       case 'salam_iftirash_left':
       case 'salam_tawarruk_right':
       case 'salam_tawarruk_left':
       case 'salam_maliki': {
         const isTaw = name.includes('tawarruk') || name === 'salam_maliki';
-        this.buildAndCapture(isTaw ? 'tashahhud_tawarruk' : 'tashahhud_iftirash');
-        // Note: character right is -X, so negative Y yaw looks RIGHT!
-        const yawNeck = name === 'salam_maliki' ? -15 : (name.endsWith('right') ? -28 : 28);
-        const yawHead = name === 'salam_maliki' ? -18 : (name.endsWith('right') ? -38 : 38);
-        this.rotChar('Bip01_Neck', 7, yawNeck, 0);
-        this.rotChar('Bip01_Head', 5, yawHead, 0);
-        this.applyFingers('R', 'relaxed');
+        const isMaliki = name === 'salam_maliki';
+        const isRight = isMaliki || name.endsWith('right');
+        // Keep yaw almost purely on Head (and <= 6 deg Neck / 2 deg chest) so shoulders never orbit back on Biped!
+        const spineYaw = isMaliki ? -1 : (isRight ? -2 : 2);
+        const neckYaw = isMaliki ? -3 : (isRight ? -6 : 6);
+        const headYaw = isMaliki ? -22 : (isRight ? -46 : 46);
+        this.buildSittingPose({
+          tawarruk: isTaw,
+          rHandMode: 'relaxed',
+          spine2YawDeg: spineYaw,
+          neckYawDeg: neckYaw,
+          headYawDeg: headYaw
+        });
         break;
       }
     }
@@ -545,6 +614,7 @@ export class PrayerRig {
       'raf_mid', 'ruku', 'ruku_mistake', 'qawmah', 'qawmah_mistake',
       'descend_knees', 'descend_hands_maliki', 'sujud_approach', 'sujud', 'sujud_mistake',
       'jalsa_iftirash', 'jalsa_mistake', 'tashahhud_iftirash', 'tashahhud_tawarruk',
+      'salam_iftirash_center', 'salam_tawarruk_center',
       'salam_iftirash_right', 'salam_iftirash_left',
       'salam_tawarruk_right', 'salam_tawarruk_left', 'salam_maliki'
     ];
@@ -554,19 +624,47 @@ export class PrayerRig {
   }
 
   applyBlendedPose(poseA, poseB, alpha, timeSec = 0, options = {}) {
-    const a = this.poses[poseA] || this.poses.stand;
-    const b = this.poses[poseB] || a;
+    const a = typeof poseA === 'string' ? (this.poses[poseA] || this.poses.stand) : (poseA || this.poses.stand);
+    const b = typeof poseB === 'string' ? (this.poses[poseB] || a) : (poseB || a);
+    const v = options.viaPose
+      ? (typeof options.viaPose === 'string' ? this.poses[options.viaPose] : options.viaPose)
+      : null;
     const t = THREE.MathUtils.clamp(alpha, 0, 1);
 
-    this.root.position.lerpVectors(a.rootPos, b.rootPos, t);
+    if (v) {
+      const omt = 1 - t;
+      this.root.position.set(
+        omt * omt * a.rootPos.x + 2 * omt * t * v.rootPos.x + t * t * b.rootPos.x,
+        omt * omt * a.rootPos.y + 2 * omt * t * v.rootPos.y + t * t * b.rootPos.y,
+        omt * omt * a.rootPos.z + 2 * omt * t * v.rootPos.z + t * t * b.rootPos.z
+      );
+      const qAV = new THREE.Quaternion();
+      const qVB = new THREE.Quaternion();
+      for (const name of ALL_TRACKED_BONES) {
+        const bone = this.bones[name];
+        if (!bone) continue;
+        const qa = a.quats[name];
+        const qv = v.quats[name];
+        const qb = b.quats[name];
+        if (qa && qv && qb) {
+          qAV.slerpQuaternions(qa, qv, t);
+          qVB.slerpQuaternions(qv, qb, t);
+          bone.quaternion.slerpQuaternions(qAV, qVB, t);
+        } else if (qa && qb) {
+          bone.quaternion.slerpQuaternions(qa, qb, t);
+        }
+      }
+    } else {
+      this.root.position.lerpVectors(a.rootPos, b.rootPos, t);
 
-    for (const name of ALL_TRACKED_BONES) {
-      const bone = this.bones[name];
-      if (!bone) continue;
-      const qa = a.quats[name];
-      const qb = b.quats[name];
-      if (qa && qb) {
-        bone.quaternion.slerpQuaternions(qa, qb, t);
+      for (const name of ALL_TRACKED_BONES) {
+        const bone = this.bones[name];
+        if (!bone) continue;
+        const qa = a.quats[name];
+        const qb = b.quats[name];
+        if (qa && qb) {
+          bone.quaternion.slerpQuaternions(qa, qb, t);
+        }
       }
     }
 
@@ -679,17 +777,21 @@ export function buildTransitionSequence(fromStepId, toStepId, school, showMistak
     ];
   }
   if (toStepId === 'salam') {
+    const isTaw = school.salamMode === 'one' || school.finalSittingPose.includes('tawarruk');
+    const center = isTaw ? 'salam_tawarruk_center' : 'salam_iftirash_center';
     if (school.salamMode === 'one') {
-      return [{ pose: 'salam_maliki', duration: 0.95 }];
+      return [
+        { pose: center, duration: 0.36 },
+        { pose: 'salam_maliki', duration: 0.85 }
+      ];
     }
-    const isTaw = school.finalSittingPose.includes('tawarruk');
-    const center = isTaw ? 'tashahhud_tawarruk' : 'tashahhud_iftirash';
     const right = isTaw ? 'salam_tawarruk_right' : 'salam_iftirash_right';
     const left = isTaw ? 'salam_tawarruk_left' : 'salam_iftirash_left';
     return [
-      { pose: right, duration: 0.95 },
-      { pose: center, duration: 0.48 },
-      { pose: left, duration: 0.95 }
+      { pose: center, duration: 0.38 },
+      { pose: right, duration: 0.90 },
+      { pose: right, duration: 0.40 },
+      { pose: left, viaPose: center, duration: 1.42 }
     ];
   }
   if ((fromStepId === 'sujud1' || fromStepId === 'sujud2' || fromStepId === 'jalsa' || fromStepId === 'tashahhud1' || fromStepId === 'tashahhud2' || fromStepId === 'salam') &&

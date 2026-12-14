@@ -62,6 +62,9 @@
             </div>
 
             <div class="stage-toggles">
+              <button class="stage-chip-btn" id="detailOpenBtn" type="button" title="Open Studio HD anatomical close-up plates (V)">
+                <span aria-hidden="true">◈</span> HD Close-Ups
+              </button>
               <button class="stage-chip-btn is-active" id="guidesBtn" type="button" aria-pressed="true" title="Toggle anatomical guide pins (G)">
                 <span aria-hidden="true">◎</span> Guides
               </button>
@@ -211,6 +214,14 @@
             <ul class="essentials-list" id="essentialsList"></ul>
           </div>
 
+          <button class="inline-plate-card" id="inlinePlateCard" type="button" hidden>
+            <img id="inlinePlateImg" alt="" />
+            <div class="inline-plate-meta">
+              <span class="inline-plate-kicker">Studio HD Reference · Click to Zoom</span>
+              <strong id="inlinePlateTitle"></strong>
+            </div>
+          </button>
+
           <div class="cue-box">
             <span class="cue-tag">Teacher Tip</span>
             <p id="teacherCueText"></p>
@@ -246,6 +257,28 @@
         <p class="matrix-footnote">
           Concise educational summaries following major relied-upon manuals (Islamic Portal, SeekersGuidance, Dorar). Minor intra-school transmissions also exist.
         </p>
+      </div>
+    </div>
+
+    <!-- STUDIO HD ANATOMICAL CLOSE-UP MODAL -->
+    <div class="modal-backdrop" id="detailModal" hidden>
+      <div class="modal-card detail-modal-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+        <div class="modal-header">
+          <div>
+            <span class="panel-eyebrow">High-Definition Anatomical Teaching Plates</span>
+            <h2 id="detailTitle">Hands, Laps &amp; Sitting Foot Postures</h2>
+          </div>
+          <button class="modal-close" id="detailCloseBtn" type="button" aria-label="Close HD reference plates">✕</button>
+        </div>
+        <div class="detail-tabs" id="detailTabs" role="tablist" aria-label="Choose anatomical plate">
+          <button class="detail-tab is-active" data-plate="feet" type="button">Sitting Feet (Iftirāsh vs Tawarruk)</button>
+          <button class="detail-tab" data-plate="hands" type="button">Lap Hands &amp; Tashahhud Ring Grip</button>
+          <button class="detail-tab" data-plate="stance" type="button">Qiyām &amp; Sujūd Close-Up</button>
+        </div>
+        <div class="detail-stage">
+          <img id="detailPlateImg" src="./assets/sitting-feet-guide.jpg" alt="Sitting foot postures anatomical reference" />
+        </div>
+        <p class="matrix-footnote" id="detailPlateCaption"></p>
       </div>
     </div>
 

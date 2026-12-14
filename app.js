@@ -4,6 +4,35 @@ import { PrayerStage } from './scene.js';
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
+const STUDIO_PLATES = {
+  feet: {
+    id: 'feet',
+    title: 'Sitting Feet & Legs · Iftirāsh vs. Tawarruk',
+    src: './assets/sitting-feet-guide.jpg',
+    caption: 'Rear-3/4 view showing Iftirāsh (sit flat on left foot while right toes bend forward) versus Tawarruk (left hip on mat with left foot sliding clearly out past the right ankle).'
+  },
+  hands: {
+    id: 'hands',
+    title: 'Lap Hands & Tashahhud Finger Grip (Ḥalqah)',
+    src: './assets/lap-hands-guide.jpg',
+    caption: 'Close-up of palms laid flat onto the thighs/knees in Jalsa & Taslīm versus the right ring grip (53 / ḥalqah) with pointing index finger in Tashahhud.'
+  },
+  stance: {
+    id: 'stance',
+    title: 'Qiyām Grip & Sujūd 7-Limb Contact',
+    src: './assets/qiyam-sujud-guide.jpg',
+    caption: 'Close-up of Qabḍ hand placement while standing alongside lifted elbows, flat palms, grounded forehead/nose, and curled toes in Sujūd.'
+  }
+};
+
+function preferredPlateForStep(stepId) {
+  if (stepId === 'jalsa' || stepId === 'salam') return 'hands';
+  if (stepId === 'tashahhud1') return 'hands';
+  if (stepId === 'tashahhud2') return 'feet';
+  if (stepId === 'qiyam' || stepId === 'sujud1' || stepId === 'sujud2') return 'stance';
+  return null;
+}
+
 const state = {
   stepIndex: 0,
   schoolId: 'all',
@@ -14,6 +43,7 @@ const state = {
   activeCam: 'threeQuarter',
   showMistake: false,
   showGuides: true,
+  activePlate: 'feet',
   toastTimer: null
 };
 
@@ -60,6 +90,14 @@ const el = {
   matrixModal: $('#matrixModal'),
   matrixCloseBtn: $('#matrixCloseBtn'),
   matrixBody: $('#matrixBody'),
+  detailOpenBtn: $('#detailOpenBtn'),
+  detailModal: $('#detailModal'),
+  detailCloseBtn: $('#detailCloseBtn'),
+  detailPlateImg: $('#detailPlateImg'),
+  detailPlateCaption: $('#detailPlateCaption'),
+  inlinePlateCard: $('#inlinePlateCard'),
+  inlinePlateImg: $('#inlinePlateImg'),
+  inlinePlateTitle: $('#inlinePlateTitle'),
   toast: $('#toast')
 };
 
@@ -177,6 +215,17 @@ function renderUI() {
   el.essentialsList.innerHTML = step.essentials.map((item) => `<li>${item}</li>`).join('');
   el.teacherCueText.textContent = step.teacherCue;
 
+  const recPlateId = preferredPlateForStep(step.id);
+  if (recPlateId && STUDIO_PLATES[recPlateId]) {
+    const p = STUDIO_PLATES[recPlateId];
+    el.inlinePlateCard.hidden = false;
+    el.inlinePlateImg.src = p.src;
+    el.inlinePlateImg.alt = p.title;
+    el.inlinePlateTitle.textContent = p.title;
+  } else {
+    el.inlinePlateCard.hidden = true;
+  }
+
   $$('.strip-item').forEach((item, idx) => {
     const active = idx === state.stepIndex;
     item.classList.toggle('is-active', active);
@@ -222,20 +271,47 @@ function goToStep(nextIdx, options = {}) {
 
 function stopPlay() {
   state.playing = false;
-  clearInterval(state.playTimer);
+  clearTimeout(state.playTimer);
   state.playTimer = null;
   renderPlayState();
 }
 
-function startPlay() {
-  state.playing = true;
-  clearInterval(state.playTimer);
-  const intervalMs = Math.round(3200 / state.speed);
-  state.playTimer = setInterval(() => {
+function scheduleNextPlayStep() {
+  clearTimeout(state.playTimer);
+  if (!state.playing) return;
+  if (stage?.isBusy()) {
+    state.playTimer = setTimeout(scheduleNextPlayStep, 140);
+    return;
+  }
+  const dwellMs = Math.round(1450 / state.speed);
+  state.playTimer = setTimeout(() => {
+    if (!state.playing) return;
     const next = state.stepIndex >= PRAYER_STEPS.length - 1 ? 0 : state.stepIndex + 1;
     goToStep(next, { fromUser: true });
-  }, intervalMs);
+    scheduleNextPlayStep();
+  }, dwellMs);
+}
+
+function startPlay() {
+  state.playing = true;
   renderPlayState();
+  scheduleNextPlayStep();
+}
+
+function selectPlate(plateId) {
+  const plate = STUDIO_PLATES[plateId] || STUDIO_PLATES.feet;
+  state.activePlate = plate.id;
+  el.detailPlateImg.src = plate.src;
+  el.detailPlateImg.alt = plate.title;
+  el.detailPlateCaption.textContent = plate.caption;
+  $$('.detail-tab').forEach((tab) => {
+    tab.classList.toggle('is-active', tab.dataset.plate === plate.id);
+  });
+}
+
+function openDetailModal(plateId) {
+  selectPlate(plateId || preferredPlateForStep(currentStep().id) || state.activePlate);
+  el.detailModal.hidden = false;
 }
 
 function togglePlay() {
@@ -370,11 +446,29 @@ function bindEvents() {
     if (e.target === el.matrixModal) el.matrixModal.hidden = true;
   });
 
+  el.detailOpenBtn.addEventListener('click', () => openDetailModal());
+  el.inlinePlateCard.addEventListener('click', () => openDetailModal());
+  el.detailCloseBtn.addEventListener('click', () => {
+    el.detailModal.hidden = true;
+  });
+  el.detailModal.addEventListener('click', (e) => {
+    if (e.target === el.detailModal) el.detailModal.hidden = true;
+  });
+  $$('.detail-tab').forEach((tab) => {
+    tab.addEventListener('click', () => selectPlate(tab.dataset.plate));
+  });
+
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-    if (e.key === 'Escape' && !el.matrixModal.hidden) {
-      el.matrixModal.hidden = true;
-      return;
+    if (e.key === 'Escape') {
+      if (!el.detailModal.hidden) {
+        el.detailModal.hidden = true;
+        return;
+      }
+      if (!el.matrixModal.hidden) {
+        el.matrixModal.hidden = true;
+        return;
+      }
     }
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -393,6 +487,9 @@ function bindEvents() {
       if (!el.mistakeBtn.hidden) el.mistakeBtn.click();
     } else if (e.key.toLowerCase() === 'g') {
       el.guidesBtn.click();
+    } else if (e.key.toLowerCase() === 'v') {
+      if (el.detailModal.hidden) openDetailModal();
+      else el.detailModal.hidden = true;
     } else if (e.key.toLowerCase() === 'f') {
       el.presentBtn.click();
     } else if (['1', '2', '3', '4', '5'].includes(e.key)) {

@@ -7,6 +7,10 @@ function easeInOutCubic(x) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
+function easeInOutSine(x) {
+  return -(Math.cos(Math.PI * x) - 1) / 2;
+}
+
 function createPrayerMatTexture() {
   const c = document.createElement('canvas');
   c.width = 1024;
@@ -318,11 +322,15 @@ export class PrayerStage {
       this.segStartPose = endPose;
       this.segElapsed = 0;
       this.rig.applyBlendedPose(endPose, endPose, 1, this.elapsed, { fingerMode: this.fingerMode });
+    } else if (toStepId === 'salam' && fromStepId === 'salam') {
+      // Switching schools on Salām cleanly demonstrates 1-salām (Mālikī) vs 2-salām (Jumhūr)
+      this.segStartPose = this.rig.captureSnapshot();
+      this.queue = buildTransitionSequence('tashahhud2', 'salam', school, false);
+      this.segElapsed = 0;
     } else {
-      // Snap start to current pose if not mid-transition, or finish smoothly from current pose
-      const activeTarget = this.queue.length ? this.queue[0].pose : this.currentPose;
-      this.segStartPose = activeTarget;
-      this.currentPose = activeTarget;
+      // Capture exact current live bone state so rapid clicks or reversals never snap/jerk!
+      this.segStartPose = this.rig.captureSnapshot();
+      this.currentPose = endPose;
       this.queue = buildTransitionSequence(fromStepId, toStepId, school, showMistake);
       this.segElapsed = 0;
     }
@@ -330,6 +338,10 @@ export class PrayerStage {
     if (autoCam && camPreset) {
       this.setCameraPreset(camPreset);
     }
+  }
+
+  isBusy() {
+    return this.queue.length > 0;
   }
 
   replayStep(stepId, school, showMistake = false) {
@@ -389,30 +401,31 @@ export class PrayerStage {
   }
 
   setCameraPreset(preset) {
-    const isLow = ['sujud1', 'sujud2', 'jalsa', 'tashahhud1', 'tashahhud2', 'salam'].includes(this.activeStepId);
+    const isSujud = this.activeStepId === 'sujud1' || this.activeStepId === 'sujud2';
+    const isSitting = ['jalsa', 'tashahhud1', 'tashahhud2', 'salam'].includes(this.activeStepId);
     const isMedium = this.activeStepId === 'ruku';
-    const centerY = isLow ? 0.36 : isMedium ? 0.56 : 0.88;
-    const centerZ = this.activeStepId.startsWith('sujud') ? 0.14 : 0.04;
+    const centerY = isSujud ? 0.32 : isSitting ? 0.48 : isMedium ? 0.56 : 0.88;
+    const centerZ = isSujud ? 0.14 : isSitting ? -0.02 : 0.04;
 
     let pos, target;
     switch (preset) {
       case 'front':
-        pos = new THREE.Vector3(0.0, centerY + 0.25, isLow ? 2.05 : 2.95);
+        pos = new THREE.Vector3(0.0, centerY + (isSitting ? 0.24 : 0.25), isSujud ? 1.98 : isSitting ? 2.38 : 2.95);
         target = new THREE.Vector3(0, centerY, centerZ);
         break;
       case 'side':
-        pos = new THREE.Vector3(isLow ? 2.05 : 2.65, centerY + 0.18, centerZ + 0.08);
+        pos = new THREE.Vector3(isSujud ? 2.02 : isSitting ? 2.15 : 2.65, centerY + 0.16, centerZ + 0.08);
         target = new THREE.Vector3(0, centerY, centerZ);
         break;
       case 'rear':
-        pos = new THREE.Vector3(-1.35, isLow ? 0.62 : 1.15, -1.72);
-        target = new THREE.Vector3(0, isLow ? 0.24 : 0.72, -0.02);
+        pos = new THREE.Vector3(-0.98, isSitting ? 0.56 : isSujud ? 0.60 : 1.15, isSitting ? -1.62 : -1.72);
+        target = new THREE.Vector3(isSitting ? -0.08 : 0, isSitting ? 0.22 : isSujud ? 0.24 : 0.72, -0.06);
         break;
       case 'hands':
-        if (this.activeStepId === 'tashahhud1' || this.activeStepId === 'tashahhud2') {
-          pos = new THREE.Vector3(-0.55, 0.52, 0.92);
-          target = new THREE.Vector3(-0.08, 0.24, 0.18);
-        } else if (this.activeStepId.startsWith('sujud')) {
+        if (this.activeStepId === 'tashahhud1' || this.activeStepId === 'tashahhud2' || this.activeStepId === 'jalsa' || this.activeStepId === 'salam') {
+          pos = new THREE.Vector3(-0.42, 0.56, 0.96);
+          target = new THREE.Vector3(-0.02, 0.22, 0.14);
+        } else if (isSujud) {
           pos = new THREE.Vector3(0.82, 0.42, 0.92);
           target = new THREE.Vector3(0, 0.12, 0.36);
         } else if (this.activeStepId === 'ruku') {
@@ -429,7 +442,7 @@ export class PrayerStage {
         break;
       case 'threeQuarter':
       default:
-        pos = new THREE.Vector3(isLow ? 1.38 : 1.65, isLow ? 0.78 : 1.26, isLow ? 1.92 : 2.95);
+        pos = new THREE.Vector3(isSujud ? 1.38 : isSitting ? 1.36 : 1.65, isSujud ? 0.76 : isSitting ? 0.92 : 1.26, isSujud ? 1.92 : isSitting ? 2.15 : 2.95);
         target = new THREE.Vector3(0, centerY, centerZ);
         break;
     }
@@ -521,8 +534,9 @@ export class PrayerStage {
         const seg = this.queue[0];
         this.segElapsed += dt * this.speed;
         const rawT = Math.min(1, this.segElapsed / Math.max(0.05, seg.duration));
-        const eased = easeInOutCubic(rawT);
+        const eased = seg.viaPose ? easeInOutSine(rawT) : easeInOutCubic(rawT);
         this.rig.applyBlendedPose(this.segStartPose, seg.pose, eased, this.elapsed, {
+          viaPose: seg.viaPose || null,
           fingerMode: this.queue.length === 1 ? this.fingerMode : 'static'
         });
         if (rawT >= 1) {
