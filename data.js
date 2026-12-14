@@ -294,19 +294,19 @@ export const PRAYER_STEPS = [
     short: "Jalsah · Between",
     kicker: "Sitting Between Prostrations",
     title: "Sit calmly in Iftirāsh",
-    summary: "Rise saying Allāhu akbar and sit upright with composure. Rest hands naturally on the thighs near the knees, sit on the flat left foot with the right foot upright (or sit on both upright bare heels in Sunnah Iqʿāʾ), and ask for forgiveness.",
+    summary: "Rise saying Allāhu akbar and sit upright with composure. Rest hands naturally on the thighs near the knees, sit on the flat left foot with the right foot upright (or sit on both upright heels in Sunnah Iqʿāʾ), and ask for forgiveness.",
     arabic: "رَبِّ اغْفِرْ لِي",
     translit: "Rabbighfir lī",
     meaning: "My Lord, forgive me",
     defaultCam: "rear",
     essentials: [
       "Spine upright and composed; hands rest flat on the thighs/knees facing Qiblah.",
-      "Iftirāsh (majority sunnah): left bare foot flat beneath seat, right bare foot upright with bent toes.",
-      "Iqʿāʾ · إقعاء (Sunnah reported in Ṣaḥīḥ Muslim from Ibn ʿAbbās): sit evenly atop both vertical bare heels between prostrations."
+      "Iftirāsh (majority sunnah): left foot laid flat beneath seat, right foot upright with toes braced to Qiblah.",
+      "Iqʿāʾ · إقعاء (Sunnah reported in Ṣaḥīḥ Muslim from Ibn ʿAbbās): sit evenly atop both vertical heels between prostrations."
     ],
     mistakeLabel: "Mistake: Slouching or bouncing immediately back down",
     mistakeSummary: "Do not lift your head halfway and drop straight into the second prostration; sit fully upright first.",
-    teacherCue: "Switch to 'Feet Focus' and toggle between Iftirāsh, Tawarruk, and Iqʿāʾ (إقعاء) right below the 3D stage so students see the bare heel & toe positions clearly!",
+    teacherCue: "Switch to 'Feet Focus' and toggle between Iftirāsh, Tawarruk, and Iqʿāʾ (إقعاء) right below the 3D stage so students see the heel & toe positions clearly!",
     schoolRow: (s) => ({
       label: "Sitting Posture",
       text: s.id === "maliki"

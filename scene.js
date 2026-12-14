@@ -405,6 +405,7 @@ export class PrayerStage {
   }
 
   setCameraPreset(preset) {
+    this.activeCamPreset = preset;
     const isSujud = this.activeStepId === 'sujud1' || this.activeStepId === 'sujud2';
     const isSitting = ['jalsa', 'tashahhud1', 'tashahhud2', 'salam'].includes(this.activeStepId);
     const isMedium = this.activeStepId === 'ruku';
@@ -479,77 +480,165 @@ export class PrayerStage {
     const h = this.renderer.domElement.clientHeight;
     if (!w || !h) return [];
 
+    // 1. Project key skeleton bounds (overall & local Y-band) so labels ALWAYS sit cleanly outside the silhouette!
+    const v = new THREE.Vector3();
+    let minX = w, maxX = 0, minY = h, maxY = 0;
+    const bodyPts = [];
+    const boundBones = [
+      'Bip01_Head', 'Bip01_Spine', 'Bip01_Spine2', 'Bip01_Pelvis',
+      'Bip01_L_UpperArm', 'Bip01_R_UpperArm', 'Bip01_L_Forearm', 'Bip01_R_Forearm',
+      'Bip01_L_Hand', 'Bip01_R_Hand',
+      'Bip01_L_Thigh', 'Bip01_R_Thigh', 'Bip01_L_Calf', 'Bip01_R_Calf',
+      'Bip01_L_Foot', 'Bip01_R_Foot', 'Bip01_L_Toe0', 'Bip01_R_Toe0'
+    ];
+    for (const bn of boundBones) {
+      const b = this.rig.bones[bn];
+      if (!b) continue;
+      b.getWorldPosition(v);
+      v.project(this.camera);
+      if (v.z > 1) continue;
+      const sx = (v.x * 0.5 + 0.5) * w;
+      const sy = (-v.y * 0.5 + 0.5) * h;
+      bodyPts.push({ sx, sy });
+      if (sy >= -25 && sy <= h + 25) {
+        minX = Math.min(minX, sx);
+        maxX = Math.max(maxX, sx);
+        minY = Math.min(minY, sy);
+        maxY = Math.max(maxY, sy);
+      }
+    }
+    if (minX > maxX) {
+      minX = w * 0.35;
+      maxX = w * 0.65;
+    }
+
     const specs = [];
     const sid = this.activeStepId;
     if (sid === 'takbir') {
-      specs.push({ bone: 'Bip01_L_Hand', label: 'Palms face Qiblah', tone: 'gold', dx: 10, dy: -16 });
+      specs.push({ bone: 'Bip01_L_Hand', label: 'Palms face Qiblah', tone: 'gold', prefY: -18 });
     } else if (sid === 'qiyam' && this.activeSchool) {
       const lbl = this.activeSchool.qiyamPose === 'qiyam_sadl'
         ? 'Sadl · Arms at sides'
         : this.activeSchool.qiyamPose === 'qiyam_high'
           ? 'Qabḍ · Above navel'
           : 'Qabḍ · Below navel';
-      specs.push({ bone: 'Bip01_R_Hand', label: lbl, tone: 'teal', dx: 0, dy: -18 });
+      specs.push({ bone: 'Bip01_R_Hand', label: lbl, tone: 'teal', prefSide: 'right', prefY: -8 });
     } else if (sid === 'ruku') {
       if (this.showMistake) {
-        specs.push({ bone: 'Bip01_Spine2', label: 'Avoid hunched spine', tone: 'alert', dx: 35, dy: -22 });
-        specs.push({ bone: 'Bip01_Head', label: 'Head dropped too low', tone: 'alert', dx: -15, dy: 24 });
+        specs.push({ bone: 'Bip01_Spine2', label: 'Avoid hunched spine', tone: 'alert', prefSide: 'right', prefY: -44 });
+        specs.push({ bone: 'Bip01_Head', label: 'Head dropped too low', tone: 'alert', prefSide: 'left', prefY: 22 });
       } else {
-        specs.push({ bone: 'Bip01_Spine1', label: 'Level horizontal back', tone: 'teal', dx: 0, dy: -24 });
-        specs.push({ bone: 'Bip01_L_Hand', label: 'Palms on knees', tone: 'gold', dx: 20, dy: 8 });
+        specs.push({ bone: 'Bip01_Spine1', label: 'Level horizontal back', tone: 'teal', prefSide: 'right', prefY: -48 });
+        specs.push({ bone: 'Bip01_L_Hand', label: 'Palms on knees', tone: 'gold', prefSide: 'left', prefY: 14 });
       }
     } else if (sid === 'sujud1' || sid === 'sujud2') {
       if (this.showMistake) {
-        specs.push({ bone: 'Bip01_L_Forearm', label: 'Elbows resting (avoid)', tone: 'alert', dx: 20, dy: 26 });
-        specs.push({ bone: 'Bip01_L_Toe0', label: 'Toes lifted (avoid)', tone: 'alert', dx: 0, dy: -24 });
+        specs.push({ bone: 'Bip01_L_Forearm', label: 'Elbows resting (avoid)', tone: 'alert', prefSide: 'left', prefY: -42 });
+        specs.push({ bone: 'Bip01_L_Toe0', label: 'Feet flat / lifted (avoid)', tone: 'alert', prefSide: 'right', prefY: -36 });
+      } else if (this.activeCamPreset === 'feet') {
+        specs.push({ bone: 'Bip01_L_Foot', label: 'Heels upright', tone: 'gold', prefSide: 'left', prefY: -40 });
+        specs.push({ bone: 'Bip01_R_Toe0', label: 'Toes braced to Qiblah', tone: 'teal', prefSide: 'right', prefY: -18 });
       } else {
-        specs.push({ bone: 'Bip01_L_Forearm', label: 'Elbows lifted clear', tone: 'teal', dx: 24, dy: -36 });
-        specs.push({ bone: 'Bip01_MNose', label: 'Forehead & nose on mat', tone: 'gold', dx: 55, dy: 24 });
-        specs.push({ bone: 'Bip01_L_Toe0', label: 'Bare toes bent to Qiblah', tone: 'teal', dx: -10, dy: -26 });
+        specs.push({ bone: 'Bip01_L_Forearm', label: 'Elbows lifted clear', tone: 'teal', prefSide: 'left', prefY: -46 });
+        specs.push({ bone: 'Bip01_MNose', label: 'Forehead & nose on mat', tone: 'gold', prefSide: 'left', prefY: 16 });
+        specs.push({ bone: 'Bip01_L_Toe0', label: 'Toes braced to Qiblah', tone: 'teal', prefSide: 'right', prefY: -36 });
       }
     } else if (sid === 'jalsa') {
       const pose = resolvePoseForStep(sid, this.activeSchool, this.showMistake, this.sittingOverride);
       if (pose.includes('iqaa')) {
-        specs.push({ bone: 'Bip01_L_Foot', label: 'Iqʿāʾ · Both heels upright', tone: 'teal', dx: -25, dy: -16 });
-        specs.push({ bone: 'Bip01_R_Toe0', label: 'All toes bent to Qiblah', tone: 'gold', dx: 35, dy: 18 });
+        specs.push({ bone: 'Bip01_L_Foot', label: 'Iqʿāʾ · Both heels upright', tone: 'teal', prefSide: 'left', prefY: -32 });
+        specs.push({ bone: 'Bip01_R_Toe0', label: 'Toes forward to Qiblah', tone: 'gold', prefSide: 'right', prefY: -16 });
       } else if (pose.includes('tawarruk')) {
-        specs.push({ bone: 'Bip01_L_Foot', label: 'Tawarruk · Bare left foot tucked right', tone: 'teal', dx: -20, dy: 14 });
-        specs.push({ bone: 'Bip01_R_Toe0', label: 'Right bare toes to Qiblah', tone: 'gold', dx: 35, dy: 18 });
+        specs.push({ bone: 'Bip01_L_Toe0', label: 'Tawarruk · Foot tucked', tone: 'teal', prefSide: 'right', prefY: -46 });
+        specs.push({ bone: 'Bip01_R_Toe0', label: 'Right toes to Qiblah', tone: 'gold', prefSide: 'left', prefY: -22 });
       } else {
-        specs.push({ bone: 'Bip01_L_Foot', label: 'Iftirāsh · Sit on flat left foot', tone: 'teal', dx: -25, dy: -16 });
-        specs.push({ bone: 'Bip01_R_Toe0', label: 'Right bare toes toward Qiblah', tone: 'gold', dx: 35, dy: 18 });
+        specs.push({ bone: 'Bip01_L_Foot', label: 'Iftirāsh · Left foot flat', tone: 'teal', prefSide: 'left', prefY: -34 });
+        specs.push({ bone: 'Bip01_R_Toe0', label: 'Right toes to Qiblah', tone: 'gold', prefSide: 'right', prefY: -16 });
       }
     } else if (sid === 'tashahhud1' || sid === 'tashahhud2') {
       const pose = resolvePoseForStep(sid, this.activeSchool, false, this.sittingOverride);
       const footLbl = pose.includes('iqaa')
-        ? 'Iqʿāʾ · Both upright heels'
+        ? 'Iqʿāʾ · Both heels upright'
         : pose.includes('tawarruk')
-          ? 'Tawarruk · Left foot tucked right'
+          ? 'Tawarruk · Foot tucked'
           : 'Iftirāsh · Left foot flat';
-      specs.push({
-        bone: 'Bip01_L_Foot',
-        label: footLbl,
-        tone: 'teal',
-        dx: -20,
-        dy: 14
-      });
-      specs.push({ bone: 'Bip01_R_Finger12', label: 'Right index finger', tone: 'gold', dx: 22, dy: -24 });
+      specs.push({ bone: 'Bip01_L_Foot', label: footLbl, tone: 'teal', prefSide: 'left', prefY: -28 });
+      specs.push({ bone: 'Bip01_R_Finger12', label: 'Right index finger', tone: 'gold', prefSide: 'right', prefY: -38 });
     }
 
-    const v = new THREE.Vector3();
-    return specs.map((s) => {
+    const compact = w < 560;
+    const items = [];
+    for (const s of specs) {
       const bone = this.rig.bones[s.bone];
-      if (!bone) return null;
+      if (!bone) continue;
       bone.getWorldPosition(v);
       v.project(this.camera);
-      if (v.z > 1) return null;
-      return {
-        x: (v.x * 0.5 + 0.5) * w + (s.dx || 0),
-        y: (-v.y * 0.5 + 0.5) * h + (s.dy || 0),
-        label: s.label,
-        tone: s.tone
-      };
-    }).filter(Boolean);
+      if (v.z > 1) continue;
+      const ax = (v.x * 0.5 + 0.5) * w;
+      const ay = (-v.y * 0.5 + 0.5) * h;
+
+      // Keep label pills safely outside the figure's vertical band AND inside viewport edges
+      const estW = Math.min(compact ? 158 : 216, Math.max(compact ? 96 : 114, s.label.length * (compact ? 5.6 : 6.5) + (compact ? 22 : 28)));
+      const padEdge = compact ? 8 : 12;
+      const bodyPad = compact ? 16 : 22;
+
+      // Measure horizontal extents of body joints near this callout's vertical band
+      let bandMinX = ax;
+      let bandMaxX = ax;
+      for (const p of bodyPts) {
+        if (Math.abs(p.sy - ay) < 95) {
+          bandMinX = Math.min(bandMinX, p.sx);
+          bandMaxX = Math.max(bandMaxX, p.sx);
+        }
+      }
+      bandMinX = Math.min(bandMinX, minX * 0.35 + bandMinX * 0.65);
+      bandMaxX = Math.max(bandMaxX, maxX * 0.35 + bandMaxX * 0.65);
+
+      const spaceLeft = bandMinX - bodyPad - padEdge;
+      const spaceRight = (w - padEdge) - (bandMaxX + bodyPad);
+
+      let side = s.prefSide || (spaceRight >= spaceLeft ? 'right' : 'left');
+      if (side === 'right' && spaceRight < estW && spaceLeft >= estW) side = 'left';
+      else if (side === 'left' && spaceLeft < estW && spaceRight >= estW) side = 'right';
+      else if (spaceRight < estW && spaceLeft < estW) {
+        // When close-zoomed on tight widths, keep preferred anchor side toward outer edge so left/right pins split cleanly
+        side = ax < w * 0.5 ? 'left' : 'right';
+      }
+
+      let lx;
+      if (side === 'right') {
+        const minValidLx = padEdge;
+        const maxValidLx = Math.max(minValidLx, w - estW - padEdge);
+        const clearX = spaceRight >= estW ? Math.max(ax + 38, bandMaxX + bodyPad) : Math.max(ax + 34, w - estW - padEdge);
+        lx = Math.min(maxValidLx, Math.max(minValidLx, clearX));
+      } else {
+        const minValidLx = Math.min(w - padEdge, estW + padEdge);
+        const maxValidLx = w - padEdge;
+        const clearX = spaceLeft >= estW ? Math.min(ax - 38, bandMinX - bodyPad) : Math.min(ax - 34, estW + padEdge);
+        lx = Math.max(minValidLx, Math.min(maxValidLx, clearX));
+      }
+
+      // If tight horizontally on close-up zoom, lift pill up into open sky margin above the limbs
+      const liftY = (spaceRight < estW && spaceLeft < estW) ? Math.min(ay - 64, 58) : (ay + (s.prefY || -24));
+      const ly = Math.max(30, Math.min(h - 86, liftY));
+      items.push({ ax, ay, lx, ly, side, label: s.label, tone: s.tone, w, h });
+    }
+
+    // De-collide vertically per side so multiple leader pills never overlap each other
+    for (const sideName of ['left', 'right']) {
+      const group = items.filter((it) => it.side === sideName).sort((a, b) => a.ly - b.ly);
+      for (let i = 1; i < group.length; i++) {
+        if (group[i].ly - group[i - 1].ly < 40) {
+          group[i].ly = Math.min(h - 82, group[i - 1].ly + 40);
+        }
+      }
+      for (let i = group.length - 2; i >= 0; i--) {
+        if (group[i + 1].ly - group[i].ly < 40) {
+          group[i].ly = Math.max(36, group[i + 1].ly - 40);
+        }
+      }
+    }
+    return items;
   }
 
   animate = () => {

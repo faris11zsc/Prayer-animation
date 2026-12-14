@@ -308,21 +308,21 @@ export class PrayerRig {
     this.stabilizeClaviclesToChest();
 
     if (footStyle === 'tawarruk') {
-      // Tawarruk: left knee rests smoothly, bare left foot passes cleanly under right leg and emerges visibly out to right (-X)
-      this.solveLeg('L', V(-0.265, 0.052, -0.075), V(0.28, -0.24, 1), V(-0.88, -0.20, 0.40), V(0.22, 1, 0));
-      this.solveLeg('R', V(-0.14, 0.155, -0.18), V(-0.14, -0.22, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
-      this.rotChar('Bip01_R_Toe0', -64, 0, 0);
+      // Tawarruk: left knee rests smoothly, socked left foot crosses cleanly under right shin and rests gently out to right (-X)
+      this.solveLeg('L', V(-0.245, 0.056, -0.06), V(0.28, -0.24, 1), V(-0.90, -0.18, 0.36), V(0.18, 0.96, 0.10));
+      this.solveLeg('R', V(-0.14, 0.162, -0.18), V(-0.14, -0.22, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
+      this.rotChar('Bip01_R_Toe0', -68, 0, 0);
     } else if (footStyle === 'iqaa') {
-      // Iq'a': both bare feet planted vertically on bent toes side-by-side behind buttocks
-      this.solveLeg('L', V(0.115, 0.158, -0.175), V(0.14, -0.20, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
-      this.solveLeg('R', V(-0.115, 0.158, -0.175), V(-0.14, -0.20, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
-      this.rotChar('Bip01_L_Toe0', -64, 0, 0);
-      this.rotChar('Bip01_R_Toe0', -64, 0, 0);
+      // Iq'a': both feet planted vertically on bent toes facing Qiblah (+Z), heels upright symmetrically behind buttocks
+      this.solveLeg('L', V(0.115, 0.162, -0.175), V(0.14, -0.20, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
+      this.solveLeg('R', V(-0.115, 0.162, -0.175), V(-0.14, -0.20, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
+      this.rotChar('Bip01_L_Toe0', -68, 0, 0);
+      this.rotChar('Bip01_R_Toe0', -68, 0, 0);
     } else {
-      // Iftirash: left bare foot laid flat sideways beneath seat, right bare foot upright on bent toes
+      // Iftirash: left foot laid flat sideways beneath seat, right foot upright with bent toes pointing forward (+Z)
       this.solveLeg('L', V(0.03, 0.056, -0.19), V(0.14, -0.18, 1), V(-0.92, -0.18, -0.35), V(0.18, 1, 0));
-      this.solveLeg('R', V(-0.14, 0.155, -0.175), V(-0.14, -0.22, 1), V(0, -0.94, 0.32), V(0, 0.32, -0.94));
-      this.rotChar('Bip01_R_Toe0', -64, 0, 0);
+      this.solveLeg('R', V(-0.14, 0.162, -0.175), V(-0.14, -0.22, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
+      this.rotChar('Bip01_R_Toe0', -68, 0, 0);
     }
 
     const lk = this.jpos('Bip01_L_Calf');
@@ -485,10 +485,10 @@ export class PrayerRig {
         this.rotChar('Bip01_Neck', 6, 0, 0);
         this.rotChar('Bip01_Head', 8, 0, 0);
         this.root.updateMatrixWorld(true);
-        this.solveLeg('L', V(0.115, 0.155, -0.24), V(0, 0.15, 1), V(0, -0.9, -0.2), V(0, 0.2, -0.9));
-        this.solveLeg('R', V(-0.115, 0.155, -0.24), V(0, 0.15, 1), V(0, -0.9, -0.2), V(0, 0.2, -0.9));
-        this.rotChar('Bip01_L_Toe0', -60, 0, 0);
-        this.rotChar('Bip01_R_Toe0', -60, 0, 0);
+        this.solveLeg('L', V(0.115, 0.155, -0.24), V(0, 0.15, 1), V(0, -0.96, -0.24), V(0, -0.24, 0.96));
+        this.solveLeg('R', V(-0.115, 0.155, -0.24), V(0, 0.15, 1), V(0, -0.96, -0.24), V(0, -0.24, 0.96));
+        this.rotChar('Bip01_L_Toe0', -62, 0, 0);
+        this.rotChar('Bip01_R_Toe0', -62, 0, 0);
         this.solveArm('L', V(0.22, 0.34, 0.18), V(0.4, 0.1, -0.5), V(0, -0.7, -0.5), V(0, -0.4, 0.8), 0);
         this.solveArm('R', V(-0.22, 0.34, 0.18), V(-0.4, 0.1, -0.5), V(0, -0.7, -0.5), V(0, -0.4, 0.8), 0);
         this.applyFingers('L', 'relaxed');
@@ -504,10 +504,10 @@ export class PrayerRig {
         this.rotChar('Bip01_Neck', -12, 0, 0);
         this.rotChar('Bip01_Head', -14, 0, 0);
         this.root.updateMatrixWorld(true);
-        this.solveLeg('L', V(0.115, 0.125, -0.22), V(0, 0.15, 1), V(0, -0.8, -0.1), V(0, 0.2, -0.9));
-        this.solveLeg('R', V(-0.115, 0.125, -0.22), V(0, 0.15, 1), V(0, -0.8, -0.1), V(0, 0.2, -0.9));
-        this.rotChar('Bip01_L_Toe0', -45, 0, 0);
-        this.rotChar('Bip01_R_Toe0', -45, 0, 0);
+        this.solveLeg('L', V(0.115, 0.125, -0.22), V(0, 0.15, 1), V(0, -0.94, -0.20), V(0, -0.20, 0.94));
+        this.solveLeg('R', V(-0.115, 0.125, -0.22), V(0, 0.15, 1), V(0, -0.94, -0.20), V(0, -0.20, 0.94));
+        this.rotChar('Bip01_L_Toe0', -48, 0, 0);
+        this.rotChar('Bip01_R_Toe0', -48, 0, 0);
         this.solveArm('L', V(0.20, 0.08, 0.36), V(0.45, 0.5, -0.3), V(0, -1, 0), V(0, 0, 1), 6);
         this.solveArm('R', V(-0.20, 0.08, 0.36), V(-0.45, 0.5, -0.3), V(0, -1, 0), V(0, 0, 1), 6);
         this.applyFingers('L', 'flat');
@@ -523,8 +523,8 @@ export class PrayerRig {
         this.rotChar('Bip01_Neck', -6, 0, 0);
         this.rotChar('Bip01_Head', -8, 0, 0);
         this.root.updateMatrixWorld(true);
-        this.solveLeg('L', V(0.115, 0.175, -0.37), V(0, 0.2, 1), V(0, -0.95, -0.15), V(0, 0.15, -0.95));
-        this.solveLeg('R', V(-0.115, 0.175, -0.37), V(0, 0.2, 1), V(0, -0.95, -0.15), V(0, 0.15, -0.95));
+        this.solveLeg('L', V(0.115, 0.165, -0.37), V(0, 0.2, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
+        this.solveLeg('R', V(-0.115, 0.165, -0.37), V(0, 0.2, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
         this.rotChar('Bip01_L_Toe0', -68, 0, 0);
         this.rotChar('Bip01_R_Toe0', -68, 0, 0);
         this.solveArm('L', V(0.21, 0.03, 0.36), V(0.55, 0.65, -0.3), V(0, -1, 0), V(0, 0, 1), 6);
@@ -542,8 +542,9 @@ export class PrayerRig {
         this.rotChar('Bip01_Neck', -18, 0, 0);
         this.rotChar('Bip01_Head', -24, 0, 0);
         this.root.updateMatrixWorld(true);
-        this.solveLeg('L', V(0.115, 0.175, -0.39), V(0, 0.2, 1), V(0, -0.95, -0.15), V(0, 0.15, -0.95));
-        this.solveLeg('R', V(-0.115, 0.175, -0.39), V(0, 0.2, 1), V(0, -0.95, -0.15), V(0, 0.15, -0.95));
+        // Toes bend forward (+Z) onto mat while heels & soles face straight backward (-Z)!
+        this.solveLeg('L', V(0.115, 0.165, -0.39), V(0, 0.2, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
+        this.solveLeg('R', V(-0.115, 0.165, -0.39), V(0, 0.2, 1), V(0, -0.96, -0.28), V(0, -0.28, 0.96));
         this.rotChar('Bip01_L_Toe0', -68, 0, 0);
         this.rotChar('Bip01_R_Toe0', -68, 0, 0);
         const headP = this.jpos('Bip01_Head');
@@ -554,7 +555,7 @@ export class PrayerRig {
         break;
       }
       case 'sujud_mistake': {
-        // Forearms collapsed flat on mat + feet flat with toes not bent!
+        // Forearms collapsed flat on mat + feet laid flat behind (heels dropped, toes pointing back instead of upright)!
         this.root.position.set(0, -0.49, -0.14);
         this.rotChar('Bip01_Pelvis', 96, 0, 0);
         this.rotChar('Bip01_Spine', 18, 0, 0);
@@ -563,9 +564,9 @@ export class PrayerRig {
         this.rotChar('Bip01_Neck', -18, 0, 0);
         this.rotChar('Bip01_Head', -24, 0, 0);
         this.root.updateMatrixWorld(true);
-        // Feet flat down instead of upright toes!
-        this.solveLeg('L', V(0.115, 0.06, -0.39), V(0, 0.2, 1), V(0, -0.15, -0.95), V(0, 0.95, -0.15));
-        this.solveLeg('R', V(-0.115, 0.06, -0.39), V(0, 0.2, 1), V(0, -0.15, -0.95), V(0, 0.95, -0.15));
+        // Mistake: feet pointing straight backward/floating off mat instead of braced upright on toes!
+        this.solveLeg('L', V(0.115, 0.075, -0.39), V(0, 0.2, 1), V(0, 0.05, -0.98), V(0, -0.98, 0.05));
+        this.solveLeg('R', V(-0.115, 0.075, -0.39), V(0, 0.2, 1), V(0, 0.05, -0.98), V(0, -0.98, 0.05));
         const headP = this.jpos('Bip01_Head');
         // Elbows dropped to ground (elbowPole y = -1.0)!
         this.solveArm('L', V(0.19, 0.02, headP.z + 0.06), V(0.15, -1.0, -0.2), V(0, -1, 0), V(0, 0, 1), 4);

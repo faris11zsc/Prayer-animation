@@ -65,11 +65,14 @@
               <button class="stage-chip-btn" id="detailOpenBtn" type="button" title="Open Studio HD anatomical close-up plates (V)">
                 <span aria-hidden="true">◈</span> HD Close-Ups
               </button>
-              <button class="stage-chip-btn is-active" id="guidesBtn" type="button" aria-pressed="true" title="Toggle anatomical guide pins (G)">
+              <button class="stage-chip-btn is-active" id="guidesBtn" type="button" aria-pressed="true" title="Toggle anatomical guide arrows (G)">
                 <span aria-hidden="true">◎</span> Guides
               </button>
               <button class="stage-chip-btn stage-chip-mistake" id="mistakeBtn" type="button" aria-pressed="false" hidden title="Compare common posture mistake (M)">
                 <span aria-hidden="true">⚠</span> Common Mistake
+              </button>
+              <button class="stage-chip-btn stage-chip-fs" id="stageFsBtn" type="button" title="Fullscreen Mode (F · ESC to exit)">
+                <span aria-hidden="true">⛶</span> Fullscreen
               </button>
             </div>
           </div>
@@ -113,10 +116,15 @@
             <div class="orbit-hint">Drag to rotate 360° · Scroll to zoom</div>
           </div>
 
+          <!-- 11 VISUAL POSTURE ICONS DOCKED AT BOTTOM OF ANIMATION STAGE -->
+          <div class="visual-dock" aria-label="Jump directly to any prayer posture">
+            <div class="position-strip" id="positionStrip"></div>
+          </div>
+
           <!-- Sitting Foot Posture Live Switcher (visible on Steps 07, 09, 10) -->
           <div class="foot-lens-bar" id="footLensBar" hidden>
             <div class="foot-lens-left">
-              <span class="foot-lens-label">Barefoot Sitting Posture:</span>
+              <span class="foot-lens-label">Sitting Foot Posture:</span>
               <div class="foot-lens-pills" role="group" aria-label="Compare sitting foot positions live">
                 <button class="foot-lens-btn is-active" data-foot-lens="auto" type="button">School Default</button>
                 <button class="foot-lens-btn" data-foot-lens="iftirash" type="button">Iftirāsh · افتراش</button>
@@ -124,7 +132,7 @@
                 <button class="foot-lens-btn" data-foot-lens="iqaa" type="button">Iqʿāʾ · إقعاء</button>
               </div>
             </div>
-            <button class="foot-zoom-btn" id="quickFeetCamBtn" type="button" title="Zoom directly to close-up view of both bare feet">
+            <button class="foot-zoom-btn" id="quickFeetCamBtn" type="button" title="Zoom directly to close-up view of both feet">
               🔍 Focus Feet
             </button>
           </div>
@@ -167,15 +175,6 @@
             </div>
           </div>
         </div>
-
-        <!-- 11-STEP POSITION STRIP -->
-        <section class="position-strip-wrap" aria-label="Prayer sequence positions">
-          <div class="strip-head">
-            <h2>Prayer Sequence <small>(Click any step or press ← / →)</small></h2>
-            <span class="shortcut-note">Keys: Space Play · R Replay · M Mistake · 1–5 Schools</span>
-          </div>
-          <div class="position-strip" id="positionStrip"></div>
-        </section>
       </section>
 
       <!-- RIGHT SIDEBAR: MADHHAB SELECTOR + TEACHING NOTES -->
@@ -292,7 +291,7 @@
           <button class="detail-tab" data-plate="hands" type="button">Lap Hands &amp; Tashahhud Grip</button>
           <button class="detail-tab" data-plate="takbirQiyam" type="button">Takbīr &amp; Qiyām Grip</button>
           <button class="detail-tab" data-plate="rukuQawmah" type="button">Rukūʿ &amp; Qawmah</button>
-          <button class="detail-tab" data-plate="sujudBarefoot" type="button">Sujūd (7 Limbs · Bare Feet)</button>
+          <button class="detail-tab" data-plate="sujudBarefoot" type="button">Sujūd (7 Limbs · Toes &amp; Socks)</button>
           <button class="detail-tab" data-plate="taslim" type="button">Taslīm Closing</button>
         </div>
         <div class="detail-stage">

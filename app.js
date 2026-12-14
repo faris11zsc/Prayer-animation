@@ -9,7 +9,7 @@ const STUDIO_PLATES = {
     id: 'feet',
     title: 'Sitting Feet Trio · Iftirāsh · Tawarruk · Iqʿāʾ (إقعاء)',
     src: './assets/sitting-feet-guide.jpg',
-    caption: 'Barefoot rear-3/4 comparison of all three sitting postures: Iftirāsh (flat left foot, right upright), Tawarruk (seat on mat, left bare foot emerging right), and Sunnah Iqʿāʾ (both bare heels vertical side-by-side).'
+    caption: 'Rear-3/4 comparison of all three sitting postures: Iftirāsh (flat left foot, right upright), Tawarruk (seat on mat, left foot tucked right), and Sunnah Iqʿāʾ (both heels vertical side-by-side).'
   },
   hands: {
     id: 'hands',
@@ -27,13 +27,13 @@ const STUDIO_PLATES = {
     id: 'rukuQawmah',
     title: 'Rukūʿ (90° Level Spine) & Upright Qawmah',
     src: './assets/ruku-qawmah-guide.jpg',
-    caption: 'Barefoot side-3/4 view showing flat horizontal back aligned with the head, straight legs, open palms grasping knees in Rukūʿ, and rising completely upright in Qawmah.'
+    caption: 'Side-3/4 view showing flat horizontal back aligned with the head, straight legs, open palms grasping knees in Rukūʿ, and rising completely upright in Qawmah.'
   },
   sujudBarefoot: {
     id: 'sujudBarefoot',
-    title: 'Sujūd · 7 Limbs & Bare Curled Toes',
+    title: 'Sujūd · 7 Limbs & Curled Toes',
     src: './assets/sujud-barefoot-guide.jpg',
-    caption: 'Barefoot 7-limb prostration contact: forehead + nose on mat, palms flat beside ears, elbows lifted clear, knees down, and bare heels upright with all toes bent toward Qiblah.'
+    caption: 'Complete 7-limb prostration contact: forehead + nose on mat, palms flat beside ears, elbows lifted clear, knees down, and heels upright with toes braced forward toward Qiblah.'
   },
   taslim: {
     id: 'taslim',
@@ -69,6 +69,7 @@ const state = {
 };
 
 const el = {
+  studioStage: $('#studioStage'),
   canvasMount: $('#canvasMount'),
   loaderOverlay: $('#loaderOverlay'),
   loaderText: $('#loaderText'),
@@ -77,6 +78,7 @@ const el = {
   stepKickerBadge: $('#stepKickerBadge'),
   guidesBtn: $('#guidesBtn'),
   mistakeBtn: $('#mistakeBtn'),
+  stageFsBtn: $('#stageFsBtn'),
   mistakeBanner: $('#mistakeBanner'),
   mistakeBannerText: $('#mistakeBannerText'),
   overlayArabic: $('#overlayArabic'),
@@ -141,16 +143,36 @@ function showToast(msg) {
   state.toastTimer = setTimeout(() => el.toast.classList.remove('is-visible'), 2500);
 }
 
+const DOCK_LABELS = {
+  niyyah: 'Qiyām',
+  takbir: 'Takbīr',
+  qiyam: 'Recite',
+  ruku: 'Rukūʿ',
+  qawmah: 'Qawmah',
+  sujud1: 'Sujūd',
+  jalsa: 'Jalsah',
+  sujud2: 'Sujūd 2',
+  tashahhud1: '1st Sit',
+  tashahhud2: '2nd Sit',
+  salam: 'Taslīm'
+};
+
+let lastCalloutSig = '';
+
 function renderPositionStrip() {
   el.positionStrip.innerHTML = PRAYER_STEPS.map((step, i) => `
     <button
       class="strip-item${i === state.stepIndex ? ' is-active' : ''}"
       type="button"
       data-index="${i}"
+      title="${step.num} · ${step.short}"
       aria-current="${i === state.stepIndex ? 'step' : 'false'}"
     >
-      <span class="strip-num">${step.num}</span>
-      <span class="strip-name">${step.short}</span>
+      <span class="strip-thumb-wrap">
+        <img class="strip-thumb" src="./assets/step-${step.num}.jpg" alt="${step.short}" loading="eager" decoding="async" />
+        <span class="strip-num">${step.num}</span>
+      </span>
+      <span class="strip-name">${DOCK_LABELS[step.id] || step.short}</span>
     </button>
   `).join('');
 }
@@ -169,15 +191,56 @@ function renderMatrix() {
 
 function renderCallouts(pins) {
   if (!state.showGuides || !pins.length) {
-    if (el.calloutLayer.childElementCount) el.calloutLayer.innerHTML = '';
+    if (lastCalloutSig !== '' || el.calloutLayer.childElementCount) {
+      el.calloutLayer.innerHTML = '';
+      lastCalloutSig = '';
+    }
     return;
   }
-  el.calloutLayer.innerHTML = pins.map((pin) => `
+  const sig = pins
+    .map((p) => `${Math.round(p.ax * 2)},${Math.round(p.ay * 2)},${Math.round(p.lx * 2)},${Math.round(p.ly * 2)},${p.side},${p.label}`)
+    .join('|');
+  if (sig === lastCalloutSig) return;
+  lastCalloutSig = sig;
+
+  const w = pins[0].w || el.calloutLayer.clientWidth || 800;
+  const h = pins[0].h || el.calloutLayer.clientHeight || 480;
+
+  const pathsAndDots = pins.map((pin) => {
+    const dx = pin.ax - pin.lx;
+    const cx1 = pin.lx + dx * 0.48;
+    const cx2 = pin.ax - dx * 0.22;
+    const pathD = `M ${pin.lx.toFixed(1)} ${pin.ly.toFixed(1)} C ${cx1.toFixed(1)} ${pin.ly.toFixed(1)}, ${cx2.toFixed(1)} ${pin.ay.toFixed(1)}, ${pin.ax.toFixed(1)} ${pin.ay.toFixed(1)}`;
+    return `
+      <path class="callout-arrow-path tone-${pin.tone}" d="${pathD}" marker-end="url(#callout-arrow-${pin.tone})" />
+      <circle class="callout-anchor-dot tone-${pin.tone}" cx="${pin.ax.toFixed(1)}" cy="${pin.ay.toFixed(1)}" r="4.2" />
+    `;
+  }).join('');
+
+  const pills = pins.map((pin) => `
     <div
-      class="callout-pin tone-${pin.tone}"
-      style="left:${pin.x.toFixed(1)}px;top:${pin.y.toFixed(1)}px"
+      class="callout-pin tone-${pin.tone} side-${pin.side}"
+      style="left:${pin.lx.toFixed(1)}px;top:${pin.ly.toFixed(1)}px"
     >${pin.label}</div>
   `).join('');
+
+  el.calloutLayer.innerHTML = `
+    <svg class="callout-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+      <defs>
+        <marker id="callout-arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d4a44" />
+        </marker>
+        <marker id="callout-arrow-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b87e1b" />
+        </marker>
+        <marker id="callout-arrow-alert" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a12c1f" />
+        </marker>
+      </defs>
+      ${pathsAndDots}
+    </svg>
+    ${pills}
+  `;
 }
 
 function renderUI() {
@@ -296,7 +359,7 @@ function goToStep(nextIdx, options = {}) {
     sittingOverride: state.sittingOverride
   });
 
-  if (fromUser) {
+  if (fromUser && el.positionStrip.scrollWidth > el.positionStrip.clientWidth + 4) {
     const item = $(`.strip-item[data-index="${state.stepIndex}"]`);
     item?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }
@@ -381,7 +444,7 @@ function selectFootLens(lens) {
     auto: `${school.short} default sitting posture`,
     iftirash: 'Iftirāsh · Sitting on flat left foot',
     tawarruk: 'Tawarruk · Seat on mat, left foot tucked right',
-    iqaa: 'Iqʿāʾ · Sitting upright on both bare heels'
+    iqaa: 'Iqʿāʾ · Sitting upright on both heels'
   };
   showToast(names[state.sittingOverride] || names.auto);
 }
@@ -438,7 +501,10 @@ function bindEvents() {
     el.guidesBtn.classList.toggle('is-active', state.showGuides);
     el.guidesBtn.setAttribute('aria-pressed', String(state.showGuides));
     stage?.setGuides(state.showGuides);
-    if (!state.showGuides) el.calloutLayer.innerHTML = '';
+    if (!state.showGuides) {
+      el.calloutLayer.innerHTML = '';
+      lastCalloutSig = '';
+    }
   });
 
   el.mistakeBtn.addEventListener('click', () => {
@@ -497,12 +563,62 @@ function bindEvents() {
     showToast(state.autoCam ? 'Auto-frame camera enabled' : 'Manual camera locked');
   });
 
-  el.presentBtn.addEventListener('click', () => {
-    document.body.classList.toggle('is-presenting');
-    const on = document.body.classList.contains('is-presenting');
-    el.presentBtn.textContent = on ? '✕ Exit Present' : '⛶ Present Mode';
-    setTimeout(() => stage?.handleResize(), 50);
-  });
+  function isFullscreenActive() {
+    return Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.body.classList.contains('is-presenting')
+    );
+  }
+
+  function syncFullscreenUI() {
+    const on = isFullscreenActive();
+    if (el.presentBtn) {
+      el.presentBtn.textContent = on ? '✕ Exit Fullscreen' : '⛶ Present Mode';
+    }
+    if (el.stageFsBtn) {
+      el.stageFsBtn.classList.toggle('is-active', on);
+      el.stageFsBtn.innerHTML = on
+        ? '<span aria-hidden="true">✕</span> Exit Fullscreen (ESC)'
+        : '<span aria-hidden="true">⛶</span> Fullscreen';
+    }
+    setTimeout(() => stage?.handleResize(), 60);
+  }
+
+  async function toggleFullscreen() {
+    const nativeFs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (nativeFs) {
+      try {
+        await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } catch (_) {}
+      document.body.classList.remove('is-presenting');
+      syncFullscreenUI();
+      return;
+    }
+    if (document.body.classList.contains('is-presenting')) {
+      document.body.classList.remove('is-presenting');
+      syncFullscreenUI();
+      return;
+    }
+    const target = el.studioStage;
+    const reqFs = target && (target.requestFullscreen || target.webkitRequestFullscreen);
+    if (reqFs) {
+      try {
+        await reqFs.call(target);
+        syncFullscreenUI();
+        return;
+      } catch (_) {
+        // Fallback to full-viewport CSS mode if browser/headless denies requestFullscreen()
+      }
+    }
+    document.body.classList.add('is-presenting');
+    syncFullscreenUI();
+  }
+
+  el.presentBtn.addEventListener('click', toggleFullscreen);
+  if (el.stageFsBtn) el.stageFsBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreenUI);
+  document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
 
   el.matrixOpenBtn.addEventListener('click', () => {
     el.matrixModal.hidden = false;
@@ -535,6 +651,17 @@ function bindEvents() {
       }
       if (!el.matrixModal.hidden) {
         el.matrixModal.hidden = true;
+        return;
+      }
+      const nativeFs = document.fullscreenElement || document.webkitFullscreenElement;
+      if (nativeFs) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch(() => {});
+        document.body.classList.remove('is-presenting');
+        return;
+      }
+      if (document.body.classList.contains('is-presenting')) {
+        document.body.classList.remove('is-presenting');
+        syncFullscreenUI();
         return;
       }
     }
