@@ -3,300 +3,253 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#103e3c" />
+    <meta name="theme-color" content="#0d3b37" />
     <meta
       name="description"
-      content="A visual prayer movement studio for learning the positions and school-specific Sunnah details of salah."
+      content="Interactive 3D Salah Teaching Studio for demonstrating authentic prayer postures, smooth transitions, and the four Sunni madhhabs live to students."
     />
-    <title>Prayer Motion Lab — Learn Salah Through Movement</title>
+    <title>Salah 3D Studio — Interactive Prayer &amp; Fiqh Teaching Lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
-    <a class="skip-link" href="#lesson">Skip to the lesson</a>
+    <a class="skip-link" href="#studioStage">Skip to 3D Studio</a>
 
-    <div class="app-shell">
-      <header class="topbar">
-        <a class="brand" href="#top" aria-label="Prayer Motion Lab home">
-          <span class="brand-mark" aria-hidden="true">
-            <span class="brand-star">✦</span>
-            <span class="brand-arc"></span>
-          </span>
-          <span>
-            <strong>Prayer Motion Lab</strong>
-            <small>Learn salah through movement</small>
-          </span>
-        </a>
-
-        <div class="topbar-meta">
-          <span class="live-dot"><span></span> interactive lesson</span>
-          <span class="topbar-separator" aria-hidden="true"></span>
-          <span class="quiet-label">For curious learners &amp; kind teachers</span>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-emblem" aria-hidden="true">☪</div>
+        <div class="brand-text">
+          <h1>Salah 3D Studio</h1>
+          <p>Live 3D posture, motion &amp; four-madhhab teaching lab</p>
         </div>
-      </header>
+      </div>
 
-      <main id="top">
-        <section class="hero" aria-labelledby="hero-title">
-          <div class="hero-copy">
-            <p class="eyebrow light-eyebrow"><span>01</span> A calm, visual guide</p>
-            <h1 id="hero-title">See the prayer.<br /><em>Feel the rhythm.</em></h1>
-            <p class="hero-lede">
-              Move one position at a time, hear the key phrase, and compare the beautiful
-              details preserved across the four Sunni schools of jurisprudence.
-            </p>
-            <div class="hero-actions">
-              <a class="button button-light" href="#lesson">Start the lesson <span aria-hidden="true">↓</span></a>
-              <button class="text-button" id="heroPlay" type="button"><span class="play-icon">▶</span> Play the sequence</button>
+      <div class="topbar-actions">
+        <button class="top-pill" id="matrixOpenBtn" type="button">
+          <span aria-hidden="true">▤</span> Compare All 4 Schools
+        </button>
+        <button class="top-pill" id="autoCamToggle" type="button" aria-pressed="true" title="Automatically adjust camera angle for each posture">
+          <span class="dot-indicator"></span> Auto-Frame Camera
+        </button>
+        <button class="top-pill top-pill-gold" id="presentBtn" type="button" title="Toggle Classroom Fullscreen (F)">
+          <span aria-hidden="true">⛶</span> Present Mode
+        </button>
+      </div>
+    </header>
+
+    <main class="studio-workspace" id="studioWorkspace">
+      <!-- LEFT / MAIN: 3D STAGE + PROMINENT TRANSPORT + TIMELINE -->
+      <section class="stage-column" aria-label="Interactive 3D Prayer Stage">
+        <div class="stage-card" id="studioStage">
+          <!-- Stage Header Bar -->
+          <div class="stage-header">
+            <div class="step-badge">
+              <span class="step-badge-num" id="stepNumBadge">01 / 11</span>
+              <span class="step-badge-kicker" id="stepKickerBadge">Preparation · Standing</span>
+            </div>
+
+            <div class="stage-toggles">
+              <button class="stage-chip-btn is-active" id="guidesBtn" type="button" aria-pressed="true" title="Toggle anatomical guide pins (G)">
+                <span aria-hidden="true">◎</span> Guides
+              </button>
+              <button class="stage-chip-btn stage-chip-mistake" id="mistakeBtn" type="button" aria-pressed="false" hidden title="Compare common posture mistake (M)">
+                <span aria-hidden="true">⚠</span> Common Mistake
+              </button>
             </div>
           </div>
 
-          <div class="hero-art" aria-hidden="true">
-            <div class="hero-orbit orbit-one"></div>
-            <div class="hero-orbit orbit-two"></div>
-            <div class="hero-spark spark-one">✦</div>
-            <div class="hero-spark spark-two">✦</div>
-            <div class="hero-moon"></div>
-            <div class="hero-figure">
-              <div class="mini-head"></div>
-              <div class="mini-torso"></div>
-              <div class="mini-arm mini-arm-left"></div>
-              <div class="mini-arm mini-arm-right"></div>
-              <div class="mini-leg mini-leg-left"></div>
-              <div class="mini-leg mini-leg-right"></div>
-              <div class="mini-rug"></div>
+          <!-- 3D Viewport Canvas Container -->
+          <div class="viewport-wrap" id="viewportWrap">
+            <div class="canvas-mount" id="canvasMount" aria-label="Interactive 3D man demonstrating salah"></div>
+
+            <!-- Loading overlay -->
+            <div class="loader-overlay" id="loaderOverlay">
+              <div class="loader-spinner"></div>
+              <p id="loaderText">Loading 3D prayer figure…</p>
             </div>
-            <div class="hero-caption"><span></span> one movement at a time</div>
+
+            <!-- Live 3D Anatomical Callout Overlay -->
+            <div class="callout-layer" id="calloutLayer" aria-hidden="true"></div>
+
+            <!-- Mistake Alert Banner -->
+            <div class="mistake-banner" id="mistakeBanner" hidden>
+              <strong>Common Mistake Preview:</strong>
+              <span id="mistakeBannerText"></span>
+            </div>
+
+            <!-- Floating Arabic Dhikr Banner inside stage bottom-left -->
+            <div class="dhikr-overlay" aria-live="polite">
+              <span class="dhikr-arabic" id="overlayArabic" lang="ar">اِسْتَقْبِلِ الْقِبْلَةَ</span>
+              <span class="dhikr-sub" id="overlayTranslit">Istiqbāl al-Qiblah &amp; Niyyah</span>
+            </div>
+
+            <!-- Camera Preset Pills bottom-right -->
+            <div class="camera-bar" role="group" aria-label="Camera angles">
+              <button class="cam-btn is-active" data-cam="threeQuarter" type="button">3/4 View</button>
+              <button class="cam-btn" data-cam="front" type="button">Front</button>
+              <button class="cam-btn" data-cam="side" type="button">Side</button>
+              <button class="cam-btn" data-cam="rear" type="button">Rear / Feet</button>
+              <button class="cam-btn" data-cam="hands" type="button">Hands</button>
+              <button class="cam-btn" data-cam="top" type="button">Top</button>
+            </div>
+
+            <div class="orbit-hint">Drag to rotate 360° · Scroll to zoom</div>
+          </div>
+
+          <!-- Progress Scrubber Bar -->
+          <div class="timeline-track" aria-hidden="true">
+            <div class="timeline-fill" id="progressFill"></div>
+          </div>
+
+          <!-- PROMINENT TRANSPORT BAR -->
+          <div class="transport-bar">
+            <div class="transport-main">
+              <button class="btn-nav" id="prevBtn" type="button">
+                <span aria-hidden="true">◀</span> Prev
+              </button>
+              <button class="btn-play" id="playBtn" type="button" aria-pressed="false">
+                <span class="play-glyph" id="playGlyph">▶</span>
+                <span id="playBtnLabel">Play Prayer</span>
+              </button>
+              <button class="btn-nav" id="nextBtn" type="button">
+                Next <span aria-hidden="true">▶</span>
+              </button>
+              <button class="btn-replay" id="replayBtn" type="button" title="Replay movement transition into this posture (R)">
+                <span aria-hidden="true">↻</span> Replay Move
+              </button>
+            </div>
+
+            <div class="transport-tools">
+              <div class="speed-group" role="group" aria-label="Animation speed">
+                <button class="speed-btn" data-speed="0.5" type="button" title="Slow motion for explaining details">0.5×</button>
+                <button class="speed-btn is-active" data-speed="1" type="button">1×</button>
+                <button class="speed-btn" data-speed="1.5" type="button">1.5×</button>
+              </div>
+              <button class="btn-tool" id="speakBtn" type="button" title="Speak teaching summary">
+                <span aria-hidden="true">🔊</span> Speak
+              </button>
+              <button class="btn-tool" id="resetBtn" type="button" title="Return to Step 01">
+                <span aria-hidden="true">↺</span> Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 11-STEP POSITION STRIP -->
+        <section class="position-strip-wrap" aria-label="Prayer sequence positions">
+          <div class="strip-head">
+            <h2>Prayer Sequence <small>(Click any step or press ← / →)</small></h2>
+            <span class="shortcut-note">Keys: Space Play · R Replay · M Mistake · 1–5 Schools</span>
+          </div>
+          <div class="position-strip" id="positionStrip"></div>
+        </section>
+      </section>
+
+      <!-- RIGHT SIDEBAR: MADHHAB SELECTOR + TEACHING NOTES -->
+      <aside class="teaching-column" aria-label="School comparison and lesson briefing">
+        <!-- MADHHAB LENS CARD -->
+        <section class="panel-card school-panel">
+          <div class="panel-head">
+            <div>
+              <span class="panel-eyebrow">School of Jurisprudence (Madhhab)</span>
+              <h2 id="schoolTitle">Compare All 4 Schools</h2>
+            </div>
+            <div class="school-emblem" id="schoolMark">◎</div>
+          </div>
+
+          <div class="school-tabs" role="tablist" aria-label="Choose Sunni school">
+            <button class="school-tab is-active" role="tab" aria-selected="true" data-school="all" type="button">Compare</button>
+            <button class="school-tab" role="tab" aria-selected="false" data-school="hanafi" type="button">Ḥanafī</button>
+            <button class="school-tab" role="tab" aria-selected="false" data-school="maliki" type="button">Mālikī</button>
+            <button class="school-tab" role="tab" aria-selected="false" data-school="shafii" type="button">Shāfiʿī</button>
+            <button class="school-tab" role="tab" aria-selected="false" data-school="hanbali" type="button">Ḥanbalī</button>
+          </div>
+
+          <p class="school-summary" id="schoolSummary"></p>
+
+          <div class="school-live-callout" id="schoolLiveCallout">
+            <span class="live-label" id="schoolLiveLabel">Ruling for this position</span>
+            <p id="schoolLiveText"></p>
+            <button class="btn-inline-demo" id="demoRiseBtn" type="button" hidden>
+              ↻ Demo Standing Up After 1st Tashahhud
+            </button>
           </div>
         </section>
 
-        <section class="lesson-layout" id="lesson" aria-label="Interactive prayer lesson">
-          <div class="lesson-main">
-            <div class="section-intro">
-              <div>
-                <p class="eyebrow"><span>02</span> The movement studio</p>
-                <h2>Follow the prayer, one frame at a time.</h2>
-              </div>
-              <p class="section-intro-note">
-                Use the map below to jump quickly, or the controls to walk through the sequence.
-              </p>
-            </div>
-
-            <div class="studio-card" id="studioCard">
-              <div class="studio-topline">
-                <div class="studio-step">
-                  <span class="step-kicker">Current frame</span>
-                  <span class="step-count" id="stepCount">01 / 09</span>
-                </div>
-                <div class="studio-status">
-                  <span class="status-pip"></span>
-                  <span id="studioStatus">Guided mode</span>
-                </div>
-              </div>
-
-              <div class="studio-viewport" id="studioViewport">
-                <div class="viewport-grid" aria-hidden="true"></div>
-                <div class="viewport-glow glow-left" aria-hidden="true"></div>
-                <div class="viewport-glow glow-right" aria-hidden="true"></div>
-                <div class="motion-orbit motion-orbit-one" aria-hidden="true"></div>
-                <div class="motion-orbit motion-orbit-two" aria-hidden="true"></div>
-
-                <div class="pose-chip" id="poseChip">
-                  <span class="pose-chip-dot"></span>
-                  <span id="poseChipText">Stand with intention</span>
-                </div>
-
-                <svg
-                  id="figureSvg"
-                  class="figure-svg"
-                  viewBox="0 0 420 520"
-                  role="img"
-                  aria-label="Illustration of a learner standing in prayer"
-                >
-                  <defs>
-                    <linearGradient id="robeGradient" x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stop-color="#1b6b66" />
-                      <stop offset="1" stop-color="#164b52" />
-                    </linearGradient>
-                    <linearGradient id="robeLightGradient" x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stop-color="#79c6a6" />
-                      <stop offset="1" stop-color="#4e9b8c" />
-                    </linearGradient>
-                    <linearGradient id="scarfGradient" x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stop-color="#efb56b" />
-                      <stop offset="1" stop-color="#df7f68" />
-                    </linearGradient>
-                    <linearGradient id="skinGradient" x1="0" x2="1" y1="0" y2="1">
-                      <stop offset="0" stop-color="#d99567" />
-                      <stop offset="1" stop-color="#ad634e" />
-                    </linearGradient>
-                    <filter id="personShadow" x="-30%" y="-30%" width="160%" height="180%">
-                      <feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#103e3c" flood-opacity="0.18" />
-                    </filter>
-                    <filter id="softBlur">
-                      <feGaussianBlur stdDeviation="14" />
-                    </filter>
-                  </defs>
-                  <g id="figureArt"></g>
-                </svg>
-
-                <div class="stage-lesson-tag" id="stageLessonTag">
-                  <span class="tag-number">01</span>
-                  <span>
-                    <strong id="stageLessonTitle">Begin in stillness</strong>
-                    <small id="stageLessonSub">Qiyām · standing</small>
-                  </span>
-                </div>
-
-                <div class="motion-label" id="motionLabel" aria-hidden="true">
-                  <span class="motion-label-line"></span>
-                  <span id="motionLabelText">settle</span>
-                </div>
-              </div>
-
-              <div class="studio-caption">
-                <div class="caption-copy">
-                  <p class="eyebrow"><span id="captionNumber">01</span> <span id="captionKicker">Qiyām</span></p>
-                  <h3 id="poseTitle">Stand with intention</h3>
-                  <p id="poseDescription">
-                    Stand upright and calm. Let the eyes rest toward the place of prostration.
-                  </p>
-                </div>
-                <div class="phrase-card" aria-live="polite">
-                  <span class="phrase-label">Say</span>
-                  <strong id="phraseArabic" lang="ar">الله أكبر</strong>
-                  <span id="phraseTransliteration">Allāhu akbar</span>
-                  <small id="phraseMeaning">Allah is greater</small>
-                </div>
-              </div>
-
-              <div class="studio-controls">
-                <button class="icon-button" id="previousButton" type="button" aria-label="Previous position" title="Previous position">←</button>
-                <button class="primary-control" id="playButton" type="button" aria-label="Play positions" aria-pressed="false">
-                  <span class="control-play-icon">▶</span>
-                  <span id="playButtonText">Play positions</span>
-                </button>
-                <button class="icon-button" id="nextButton" type="button" aria-label="Next position" title="Next position">→</button>
-                <div class="control-divider" aria-hidden="true"></div>
-                <button class="secondary-control" id="cueButton" type="button"><span aria-hidden="true">◌</span> Coach cue</button>
-                <button class="secondary-control compact-control" id="resetButton" type="button" title="Return to the first position">Reset</button>
-              </div>
-              <div class="progress-line" aria-hidden="true"><span id="progressFill"></span></div>
-            </div>
-
-            <div class="position-map-section">
-              <div class="map-heading">
-                <div>
-                  <p class="eyebrow"><span>03</span> Position map</p>
-                  <h2>See the whole rhythm.</h2>
-                </div>
-                <span class="map-hint"><span class="map-key"></span> Click any frame to jump</span>
-              </div>
-              <div class="position-map" id="positionMap" aria-label="Prayer position map"></div>
-            </div>
+        <!-- CURRENT POSITION TEACHING BRIEFING -->
+        <section class="panel-card pose-panel">
+          <div class="pose-head">
+            <span class="panel-eyebrow" id="poseStepLabel">Step 01 of 11</span>
+            <h2 id="poseTitle">Stand facing the Qiblah</h2>
+            <p class="pose-desc" id="poseSummary"></p>
           </div>
 
-          <aside class="lesson-sidebar" aria-label="Lesson settings and notes">
-            <div class="school-card">
-              <div class="school-card-heading">
-                <div>
-                  <p class="eyebrow"><span>04</span> Your school lens</p>
-                  <h2>Choose a view.</h2>
-                </div>
-                <span class="school-spark" aria-hidden="true">✦</span>
-              </div>
-              <p class="school-intro">
-                The main shape of salah is shared. This selector highlights well-known teaching summaries where jurists differ.
-              </p>
-              <div class="school-tabs" role="tablist" aria-label="School of jurisprudence">
-                <button class="school-tab is-active" role="tab" aria-selected="true" data-school="all" type="button">Compare</button>
-                <button class="school-tab" role="tab" aria-selected="false" data-school="hanafi" type="button">Ḥanafī</button>
-                <button class="school-tab" role="tab" aria-selected="false" data-school="maliki" type="button">Mālikī</button>
-                <button class="school-tab" role="tab" aria-selected="false" data-school="shafii" type="button">Shāfiʿī</button>
-                <button class="school-tab" role="tab" aria-selected="false" data-school="hanbali" type="button">Ḥanbalī</button>
-              </div>
-
-              <div class="school-current" id="schoolCurrent">
-                <div class="school-current-mark" id="schoolCurrentMark">◎</div>
-                <div>
-                  <span class="small-label">Showing</span>
-                  <strong id="schoolName">A respectful comparison</strong>
-                  <small id="schoolSummary">Tap a school to personalize the illustrated details.</small>
-                </div>
-              </div>
-
-              <div class="detail-list" id="detailList"></div>
-
-              <div class="school-note">
-                <span class="note-icon" aria-hidden="true">i</span>
-                <p id="schoolNote">These are recommended practice differences, not different prayers. Follow a trusted teacher and keep the adab of respect.</p>
-              </div>
+          <div class="recitation-box">
+            <div class="recitation-top">
+              <span>Recitation / Dhikr</span>
+              <strong id="reciteMeaning">Face the Qiblah &amp; intend the prayer in the heart</strong>
             </div>
-
-            <div class="cue-card" id="cueCard">
-              <div class="cue-card-top">
-                <span class="cue-eyebrow">Teacher’s cue</span>
-                <span class="cue-sun" aria-hidden="true">☼</span>
-              </div>
-              <p id="cueText">“Let’s make the first movement slow enough for the heart to catch up.”</p>
-              <div class="cue-footer"><span></span> Use your own voice to teach</div>
-            </div>
-
-            <div class="access-card">
-              <div>
-                <span class="small-label">Lesson tools</span>
-                <strong>Make it yours.</strong>
-              </div>
-              <label class="toggle-row">
-                <span><span class="toggle-icon">✧</span> Motion trails</span>
-                <input id="motionToggle" type="checkbox" checked />
-                <span class="toggle" aria-hidden="true"></span>
-              </label>
-              <p>Arrow keys move through the lesson. Space plays or pauses.</p>
-            </div>
-          </aside>
-        </section>
-
-        <section class="teaching-notes" aria-labelledby="notes-title">
-          <div class="notes-heading">
-            <p class="eyebrow"><span>05</span> Little anchors</p>
-            <h2 id="notes-title">Three things worth remembering.</h2>
+            <p class="recite-arabic" id="reciteArabic" lang="ar">اِسْتَقْبِلِ الْقِبْلَةَ</p>
+            <p class="recite-translit" id="reciteTranslit">Istiqbāl al-Qiblah &amp; Niyyah</p>
           </div>
-          <div class="note-grid">
-            <article class="note-tile note-tile-teal">
-              <span class="tile-number">01</span>
-              <div class="tile-icon">⌁</div>
-              <h3>Stillness is part of the beauty.</h3>
-              <p>After each movement, arrive. A small pause helps the body and the meaning meet.</p>
-            </article>
-            <article class="note-tile note-tile-gold">
-              <span class="tile-number">02</span>
-              <div class="tile-icon">✦</div>
-              <h3>Differences can be a mercy.</h3>
-              <p>Many details are established through different scholarly readings. Learn with humility, not rivalry.</p>
-            </article>
-            <article class="note-tile note-tile-coral">
-              <span class="tile-number">03</span>
-              <div class="tile-icon">↗</div>
-              <h3>Let a teacher see you pray.</h3>
-              <p>A visual guide is a friendly map. A qualified teacher can correct the small details in person.</p>
-            </article>
+
+          <div class="essentials-block">
+            <h3>What to point out to students</h3>
+            <ul class="essentials-list" id="essentialsList"></ul>
+          </div>
+
+          <div class="cue-box">
+            <span class="cue-tag">Teacher Tip</span>
+            <p id="teacherCueText"></p>
           </div>
         </section>
-      </main>
+      </aside>
+    </main>
 
-      <footer class="footer">
-        <div>
-          <span class="footer-brand">Prayer Motion Lab</span>
-          <span>Made for patient learning.</span>
+    <!-- FULL 4-SCHOOL COMPARISON MODAL -->
+    <div class="modal-backdrop" id="matrixModal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="matrixTitle">
+        <div class="modal-header">
+          <div>
+            <span class="panel-eyebrow">Quick Classroom Reference</span>
+            <h2 id="matrixTitle">Four Sunni Schools — Key Posture &amp; Prayer Differences</h2>
+          </div>
+          <button class="modal-close" id="matrixCloseBtn" type="button" aria-label="Close comparison table">✕</button>
         </div>
-        <div class="footer-links">
-          <a href="https://www.islamicportal.com/salah/studio" target="_blank" rel="noreferrer">Reference snapshot ↗</a>
-          <span>•</span>
-          <span>Details may vary within a school</span>
+        <div class="table-scroll">
+          <table class="fiqh-table">
+            <thead>
+              <tr>
+                <th>Element</th>
+                <th>Ḥanafī</th>
+                <th>Mālikī</th>
+                <th>Shāfiʿī</th>
+                <th>Ḥanbalī</th>
+              </tr>
+            </thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
         </div>
-      </footer>
+        <p class="matrix-footnote">
+          Concise educational summaries following major relied-upon manuals (Islamic Portal, SeekersGuidance, Dorar). Minor intra-school transmissions also exist.
+        </p>
+      </div>
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>
