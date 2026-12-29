@@ -1,4 +1,4 @@
-import { SCHOOLS, PRAYER_STEPS, FULL_COMPARISON_ROWS } from './data.js';
+import { SCHOOLS, PRAYER_STEPS, FULL_COMPARISON_ROWS, COMMON_MISTAKES } from './data.js';
 import { PrayerStage } from './scene.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -127,9 +127,13 @@ function readInitialState() {
   const speed = [0.5, 1, 1.5].includes(speedVal) ? speedVal : 1;
 
   const showGuides = typeof saved.showGuides === 'boolean' ? saved.showGuides : true;
-  const showMistake = params.get('mistake') === '1' && Boolean(PRAYER_STEPS[stepIndex].mistakeLabel);
+  const openMistakes = params.get('mistakes') === '1' || params.has('mistake');
+  const mistakeParam = Number(params.get('mistake'));
+  const startMistakeIdx = Number.isInteger(mistakeParam) && mistakeParam >= 1 && mistakeParam <= COMMON_MISTAKES.length
+    ? mistakeParam - 1
+    : 0;
 
-  return { stepIndex, schoolId, autoCam, activeCam, sittingOverride, theme, speed, showGuides, showMistake };
+  return { stepIndex, schoolId, autoCam, activeCam, sittingOverride, theme, speed, showGuides, openMistakes, startMistakeIdx };
 }
 
 const init = readInitialState();
@@ -143,12 +147,15 @@ const state = {
   speed: init.speed,
   autoCam: init.autoCam,
   activeCam: init.activeCam,
-  showMistake: init.showMistake,
   showGuides: init.showGuides,
   sittingOverride: init.sittingOverride,
   theme: init.theme,
   activePlate: 'feet',
   plateZoomed: false,
+  mistakeFilter: 'all',
+  mistakeView: 'slide',
+  activeMistakeId: COMMON_MISTAKES[init.startMistakeIdx]?.id || COMMON_MISTAKES[0].id,
+  mistakeZoomed: false,
   toastTimer: null
 };
 
@@ -170,14 +177,34 @@ const el = {
   diffPill: $('#diffPill'),
   guidesBtn: $('#guidesBtn'),
   mistakeBtn: $('#mistakeBtn'),
+  mistakeChipCount: $('#mistakeChipCount'),
+  mistakesOpenBtn: $('#mistakesOpenBtn'),
+  mistakesModal: $('#mistakesModal'),
+  mistakesCloseBtn: $('#mistakesCloseBtn'),
+  mistakesSlideViewBtn: $('#mistakesSlideViewBtn'),
+  mistakesGridViewBtn: $('#mistakesGridViewBtn'),
+  mistakesFilterBar: $('#mistakesFilterBar'),
+  mistakesSlideWrap: $('#mistakesSlideWrap'),
+  mistakesGridWrap: $('#mistakesGridWrap'),
+  mistakesTabs: $('#mistakesTabs'),
+  mistakesStage: $('#mistakesStage'),
+  mistakesPrevBtn: $('#mistakesPrevBtn'),
+  mistakesNextBtn: $('#mistakesNextBtn'),
+  mistakePlateImg: $('#mistakePlateImg'),
+  mistakeComposedCard: $('#mistakeComposedCard'),
+  mistakeZoomChip: $('#mistakeZoomChip'),
+  mistakeStepPill: $('#mistakeStepPill'),
+  mistakeSeverityPill: $('#mistakeSeverityPill'),
+  mistakeCardTitle: $('#mistakeCardTitle'),
+  mistakeJumpBtn: $('#mistakeJumpBtn'),
+  mistakeAvoidText: $('#mistakeAvoidText'),
+  mistakeCorrectText: $('#mistakeCorrectText'),
+  mistakeProofText: $('#mistakeProofText'),
+  mistakesGrid: $('#mistakesGrid'),
   themeBtn: $('#themeBtn'),
   themeIcon: $('#themeIcon'),
   snapshotBtn: $('#snapshotBtn'),
   stageFsBtn: $('#stageFsBtn'),
-  mistakeBanner: $('#mistakeBanner'),
-  mistakeBannerText: $('#mistakeBannerText'),
-  mistakeFixRow: $('#mistakeFixRow'),
-  mistakeFixText: $('#mistakeFixText'),
   overlayArabic: $('#overlayArabic'),
   overlayTranslit: $('#overlayTranslit'),
   timelineSegments: $('#timelineSegments'),
@@ -450,28 +477,12 @@ function renderUI() {
   // Speed buttons
   $$('.speed-btn').forEach((b) => b.classList.toggle('is-active', Number(b.dataset.speed) === state.speed));
 
-  // Common Mistake availability
-  if (step.mistakeLabel) {
-    el.mistakeBtn.hidden = false;
-    el.mistakeBtn.classList.toggle('is-active', state.showMistake);
-    el.mistakeBtn.setAttribute('aria-pressed', String(state.showMistake));
-  } else {
-    el.mistakeBtn.hidden = true;
-    state.showMistake = false;
-  }
-
-  if (state.showMistake && step.mistakeLabel) {
-    el.mistakeBanner.hidden = false;
-    el.mistakeBannerText.textContent = step.mistakeSummary;
-    if (step.mistakeFix) {
-      el.mistakeFixRow.hidden = false;
-      el.mistakeFixText.textContent = step.mistakeFix;
-    } else {
-      el.mistakeFixRow.hidden = true;
-    }
-  } else {
-    el.mistakeBanner.hidden = true;
-  }
+  // Always-visible Common Mistakes count pill for this step
+  const stepMistakes = COMMON_MISTAKES.filter((m) => m.stepId === step.id || (step.id === 'sujud2' && m.stepId === 'sujud1') || (step.id === 'tashahhud2' && m.stepId === 'tashahhud1'));
+  el.mistakeChipCount.textContent = stepMistakes.length ? String(stepMistakes.length) : String(COMMON_MISTAKES.length);
+  el.mistakeBtn.title = stepMistakes.length
+    ? `Open ${stepMistakes.length} mistake${stepMistakes.length > 1 ? 's' : ''} for ${step.short} (all 14 in gallery · M)`
+    : 'Open all 14 common prayer mistakes ordered step by step (M)';
 
   // School Panel
   el.schoolTitle.textContent = school.name;
@@ -546,7 +557,6 @@ function goToStep(nextIdx, options = {}) {
   const prevStep = currentStep();
   const clamped = Math.max(0, Math.min(PRAYER_STEPS.length - 1, nextIdx));
   state.stepIndex = clamped;
-  state.showMistake = false;
   const nextStep = currentStep();
   if (!preserveFoot || !['jalsa', 'tashahhud1', 'tashahhud2'].includes(nextStep.id)) {
     state.sittingOverride = 'auto';
@@ -589,7 +599,7 @@ function scheduleNextPlayStep() {
     if (!state.playing) return;
     if (state.playMode === 'loop') {
       const step = currentStep();
-      stage?.replayStep(step.id, currentSchool(), state.showMistake);
+      stage?.replayStep(step.id, currentSchool(), false);
     } else if (state.playMode === 'rakah') {
       const posInFlow = RAKAH_FLOW.indexOf(state.stepIndex);
       const nextIdx = posInFlow >= 0 ? RAKAH_FLOW[(posInFlow + 1) % RAKAH_FLOW.length] : RAKAH_FLOW[0];
@@ -654,6 +664,180 @@ function stepPlate(delta) {
   selectPlate(PLATE_ORDER[nextIdx]);
 }
 
+function getFilteredMistakes() {
+  if (state.mistakeFilter === 'all') return COMMON_MISTAKES;
+  if (state.mistakeFilter === 'photos') return COMMON_MISTAKES.filter((m) => Boolean(m.plateSrc));
+  return COMMON_MISTAKES.filter((m) => m.category === state.mistakeFilter);
+}
+
+function setMistakeZoom(on, originEvent = null) {
+  const active = COMMON_MISTAKES.find((m) => m.id === state.activeMistakeId);
+  if (!active || !active.plateSrc) {
+    state.mistakeZoomed = false;
+    el.mistakesStage.classList.remove('is-zoomed', 'has-zoom');
+    el.mistakeZoomChip.hidden = true;
+    return;
+  }
+  state.mistakeZoomed = Boolean(on);
+  el.mistakesStage.classList.add('has-zoom');
+  el.mistakesStage.classList.toggle('is-zoomed', state.mistakeZoomed);
+  el.mistakeZoomChip.hidden = false;
+  el.mistakeZoomChip.textContent = state.mistakeZoomed ? 'Click to reset zoom' : 'Click to zoom';
+  if (state.mistakeZoomed && originEvent) {
+    const r = el.mistakesStage.getBoundingClientRect();
+    const xPct = Math.max(0, Math.min(100, ((originEvent.clientX - r.left) / r.width) * 100));
+    const yPct = Math.max(0, Math.min(100, ((originEvent.clientY - r.top) / r.height) * 100));
+    el.mistakePlateImg.style.transformOrigin = `${xPct}% ${yPct}%`;
+  } else {
+    el.mistakePlateImg.style.transformOrigin = 'center center';
+  }
+}
+
+function renderMistakesModal() {
+  const list = getFilteredMistakes();
+  if (!list.length) return;
+  let activeIdx = list.findIndex((m) => m.id === state.activeMistakeId);
+  if (activeIdx < 0) {
+    activeIdx = 0;
+    state.activeMistakeId = list[0].id;
+  }
+  const m = list[activeIdx];
+
+  // Filter pills
+  $$('.m-filter-btn', el.mistakesFilterBar).forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.filter === state.mistakeFilter);
+  });
+
+  // View mode toggle
+  const isSlide = state.mistakeView === 'slide';
+  el.mistakesSlideViewBtn.classList.toggle('is-active', isSlide);
+  el.mistakesGridViewBtn.classList.toggle('is-active', !isSlide);
+  el.mistakesSlideWrap.hidden = !isSlide;
+  el.mistakesGridWrap.hidden = isSlide;
+
+  if (isSlide) {
+    el.mistakesTabs.innerHTML = list.map((item) => `
+      <button class="mistake-tab${item.id === m.id ? ' is-active' : ''}" type="button" data-mistake-id="${escapeHtml(item.id)}" role="tab" aria-selected="${item.id === m.id}">
+        <span class="mt-num">${escapeHtml(item.num)}</span>
+        <span>${escapeHtml(item.short)}</span>
+        ${item.plateSrc ? '<span class="mt-dot" title="Photorealistic comparison plate"></span>' : ''}
+      </button>
+    `).join('');
+
+    setMistakeZoom(false);
+    if (m.plateSrc) {
+      el.mistakePlateImg.hidden = false;
+      el.mistakeComposedCard.hidden = true;
+      el.mistakePlateImg.src = m.plateSrc;
+      el.mistakePlateImg.alt = `${m.mistakeSubtitle} vs ${m.correctSubtitle}`;
+      el.mistakesStage.classList.add('has-zoom');
+      el.mistakeZoomChip.hidden = false;
+    } else {
+      el.mistakePlateImg.hidden = true;
+      el.mistakeComposedCard.hidden = false;
+      el.mistakesStage.classList.remove('has-zoom');
+      el.mistakeZoomChip.hidden = true;
+      el.mistakeComposedCard.innerHTML = `
+        <div class="mc-panel mc-panel-mistake">
+          <div class="mc-head">
+            <strong>MISTAKE</strong>
+            <span>${escapeHtml(m.mistakeSubtitle)}</span>
+          </div>
+          <div class="mc-body">
+            <div class="mc-badge-icon" aria-hidden="true">✕</div>
+            <p>${escapeHtml(m.mistakeDesc)}</p>
+            <span class="mc-pending-tag">Illustration Plate Coming Soon</span>
+          </div>
+        </div>
+        <div class="mc-divider" aria-hidden="true"></div>
+        <div class="mc-panel mc-panel-correct">
+          <div class="mc-head">
+            <strong>CORRECT</strong>
+            <span>${escapeHtml(m.correctSubtitle)}</span>
+          </div>
+          <div class="mc-body${m.correctPhotoSrc ? ' has-photo' : ''}">
+            ${m.correctPhotoSrc
+              ? `<img src="${escapeHtml(m.correctPhotoSrc)}" alt="Correct posture: ${escapeHtml(m.correctSubtitle)}" />`
+              : `<div class="mc-badge-icon" aria-hidden="true">✓</div><p>${escapeHtml(m.correctDesc)}</p>`}
+          </div>
+        </div>
+      `;
+    }
+
+    el.mistakeStepPill.textContent = `#${m.num} · ${m.stepLabel}`;
+    el.mistakeSeverityPill.textContent = m.severity;
+    el.mistakeCardTitle.textContent = m.title;
+    el.mistakeAvoidText.textContent = m.mistakeDesc;
+    el.mistakeCorrectText.textContent = m.correctDesc;
+    el.mistakeProofText.textContent = m.evidence;
+    el.mistakeJumpBtn.dataset.jumpStep = m.stepId;
+
+    const activeTab = $(`.mistake-tab[data-mistake-id="${m.id}"]`, el.mistakesTabs);
+    activeTab?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  } else {
+    el.mistakesGrid.innerHTML = list.map((item) => `
+      <button class="mg-card" type="button" data-open-mistake="${escapeHtml(item.id)}">
+        <div class="mg-media">
+          ${item.plateSrc
+            ? `<img src="${escapeHtml(item.plateSrc)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+            : `<div class="mg-split-mini">
+                <div class="mg-half mg-half-bad">
+                  <strong>MISTAKE</strong>
+                  <span>${escapeHtml(item.mistakeSubtitle)}</span>
+                </div>
+                <div class="mg-half mg-half-good">
+                  ${item.correctPhotoSrc
+                    ? `<img src="${escapeHtml(item.correctPhotoSrc)}" alt="Correct: ${escapeHtml(item.correctSubtitle)}" loading="lazy" />`
+                    : `<strong>CORRECT</strong><span>${escapeHtml(item.correctSubtitle)}</span>`}
+                </div>
+              </div>`}
+        </div>
+        <div class="mg-body">
+          <div class="mg-meta">
+            <span>#${escapeHtml(item.num)} · ${escapeHtml(item.stepLabel)}</span>
+            <span class="${item.plateSrc ? 'mg-photo-tag' : 'mg-pending-tag'}">${item.plateSrc ? 'Photo Plate' : 'Guide Card'}</span>
+          </div>
+          <h4>${escapeHtml(item.title)}</h4>
+          <p>${escapeHtml(item.correctDesc)}</p>
+        </div>
+      </button>
+    `).join('');
+  }
+}
+
+function stepMistake(delta) {
+  const list = getFilteredMistakes();
+  if (!list.length) return;
+  const idx = list.findIndex((m) => m.id === state.activeMistakeId);
+  const nextIdx = (idx + delta + list.length) % list.length;
+  state.activeMistakeId = list[nextIdx].id;
+  renderMistakesModal();
+}
+
+function openMistakesModal(options = {}) {
+  const { forCurrentStep = false, mistakeId = null, view = 'slide' } = options;
+  state.mistakeFilter = 'all';
+  state.mistakeView = view;
+  if (mistakeId) {
+    state.activeMistakeId = mistakeId;
+  } else if (forCurrentStep) {
+    const sid = currentStep().id;
+    const targetSid = sid === 'sujud2' ? 'sujud1' : sid === 'tashahhud2' ? 'tashahhud1' : sid;
+    const match = COMMON_MISTAKES.find((m) => m.stepId === targetSid);
+    state.activeMistakeId = match ? match.id : COMMON_MISTAKES[0].id;
+  } else {
+    state.activeMistakeId = COMMON_MISTAKES[0].id;
+  }
+  stopPlay();
+  renderMistakesModal();
+  el.mistakesModal.hidden = false;
+}
+
+function closeMistakesModal() {
+  el.mistakesModal.hidden = true;
+  setMistakeZoom(false);
+}
+
 function openDetailModal(plateId) {
   selectPlate(plateId || preferredPlateForStep(currentStep().id) || state.activePlate);
   el.detailModal.hidden = false;
@@ -667,7 +851,7 @@ function selectSchool(schoolId) {
   const school = currentSchool();
   renderUI();
   stage?.setState(step.id, step.id, school, {
-    showMistake: state.showMistake,
+    showMistake: false,
     autoCam: false,
     sittingOverride: 'auto'
   });
@@ -677,7 +861,6 @@ function selectSchool(schoolId) {
 
 function selectFootLens(lens) {
   state.sittingOverride = lens || 'auto';
-  state.showMistake = false;
   const step = currentStep();
   const school = currentSchool();
   renderUI();
@@ -712,7 +895,6 @@ async function copyShareLink() {
   url.searchParams.set('school', state.schoolId);
   if (!state.autoCam) url.searchParams.set('cam', state.activeCam);
   if (state.sittingOverride !== 'auto') url.searchParams.set('foot', state.sittingOverride);
-  if (state.showMistake) url.searchParams.set('mistake', '1');
   if (state.theme === 'lantern') url.searchParams.set('theme', 'lantern');
   const link = url.toString();
 
@@ -737,7 +919,7 @@ function bindEvents() {
   el.playModeBtn.addEventListener('click', cyclePlayMode);
   el.replayBtn.addEventListener('click', () => {
     const step = currentStep();
-    stage?.replayStep(step.id, currentSchool(), state.showMistake);
+    stage?.replayStep(step.id, currentSchool(), false);
     showToast(`Replaying ${step.short}`);
   });
   el.resetBtn.addEventListener('click', () => {
@@ -768,15 +950,53 @@ function bindEvents() {
     savePrefs();
   });
 
-  el.mistakeBtn.addEventListener('click', () => {
-    const step = currentStep();
-    if (!step.mistakeLabel) return;
-    state.showMistake = !state.showMistake;
-    renderUI();
-    stage?.setState(step.id, step.id, currentSchool(), {
-      showMistake: state.showMistake,
-      sittingOverride: state.sittingOverride
-    });
+  el.mistakeBtn.addEventListener('click', () => openMistakesModal({ forCurrentStep: true, view: 'slide' }));
+  el.mistakesOpenBtn.addEventListener('click', () => openMistakesModal({ forCurrentStep: false, view: 'slide' }));
+  el.mistakesCloseBtn.addEventListener('click', closeMistakesModal);
+  el.mistakesModal.addEventListener('click', (e) => {
+    if (e.target === el.mistakesModal) closeMistakesModal();
+  });
+  el.mistakesSlideViewBtn.addEventListener('click', () => { state.mistakeView = 'slide'; renderMistakesModal(); });
+  el.mistakesGridViewBtn.addEventListener('click', () => { state.mistakeView = 'grid'; renderMistakesModal(); });
+  el.mistakesFilterBar.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    state.mistakeFilter = btn.dataset.filter;
+    renderMistakesModal();
+  });
+  el.mistakesTabs.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-mistake-id]');
+    if (!tab) return;
+    state.activeMistakeId = tab.dataset.mistakeId;
+    renderMistakesModal();
+  });
+  el.mistakesGrid.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-open-mistake]');
+    if (!card) return;
+    state.activeMistakeId = card.dataset.openMistake;
+    state.mistakeView = 'slide';
+    renderMistakesModal();
+  });
+  el.mistakesPrevBtn.addEventListener('click', (e) => { e.stopPropagation(); stepMistake(-1); });
+  el.mistakesNextBtn.addEventListener('click', (e) => { e.stopPropagation(); stepMistake(1); });
+  el.mistakesStage.addEventListener('click', (e) => {
+    if (e.target.closest('.detail-nav')) return;
+    const active = COMMON_MISTAKES.find((m) => m.id === state.activeMistakeId);
+    if (!active?.plateSrc) return;
+    setMistakeZoom(!state.mistakeZoomed, e);
+  });
+  el.mistakesStage.addEventListener('mousemove', (e) => {
+    if (!state.mistakeZoomed) return;
+    const r = el.mistakesStage.getBoundingClientRect();
+    const xPct = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
+    const yPct = Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100));
+    el.mistakePlateImg.style.transformOrigin = `${xPct}% ${yPct}%`;
+  });
+  el.mistakeJumpBtn.addEventListener('click', () => {
+    const targetSid = el.mistakeJumpBtn.dataset.jumpStep;
+    const idx = PRAYER_STEPS.findIndex((s) => s.id === targetSid);
+    closeMistakesModal();
+    if (idx >= 0) goToStep(idx);
   });
 
   el.themeBtn.addEventListener('click', toggleTheme);
@@ -950,6 +1170,7 @@ function bindEvents() {
     if (e.ctrlKey || e.metaKey || e.altKey) return; // Never intercept Ctrl+R, Ctrl+F, Cmd+C, etc.
 
     if (e.key === 'Escape') {
+      if (!el.mistakesModal.hidden) { closeMistakesModal(); return; }
       if (!el.shortcutsModal.hidden) { el.shortcutsModal.hidden = true; return; }
       if (!el.detailModal.hidden) { el.detailModal.hidden = true; setPlateZoom(false); return; }
       if (!el.matrixModal.hidden) { el.matrixModal.hidden = true; return; }
@@ -964,6 +1185,15 @@ function bindEvents() {
         syncFullscreenUI();
       }
       return;
+    }
+
+    // Arrow keys browse mistakes gallery when open
+    if (!el.mistakesModal.hidden) {
+      if (state.mistakeView === 'slide') {
+        if (e.key === 'ArrowRight') { e.preventDefault(); stepMistake(1); return; }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepMistake(-1); return; }
+      }
+      if (e.key.toLowerCase() === 'm') { closeMistakesModal(); return; }
     }
 
     // Arrow keys browse HD plates when detail modal is open
@@ -991,7 +1221,8 @@ function bindEvents() {
     } else if (k === 'l') {
       cyclePlayMode();
     } else if (k === 'm') {
-      if (!el.mistakeBtn.hidden) el.mistakeBtn.click();
+      if (el.mistakesModal.hidden) openMistakesModal({ forCurrentStep: true, view: 'slide' });
+      else closeMistakesModal();
     } else if (k === 'g') {
       el.guidesBtn.click();
     } else if (k === 't') {
@@ -1037,17 +1268,24 @@ try {
       stage.setSpeed(state.speed);
       stage.setGuides(state.showGuides);
       stage.setState(currentStep().id, currentStep().id, currentSchool(), {
-        showMistake: state.showMistake,
+        showMistake: false,
         immediate: true,
         autoCam: true,
         camPreset: state.activeCam,
         sittingOverride: state.sittingOverride
       });
-      // Quietly cache Studio HD plates in background so switching tabs is instant
+      // Quietly cache Studio HD & Mistakes plates in background so switching tabs is instant
       Object.values(STUDIO_PLATES).forEach((plate) => {
         const preload = new Image();
         preload.src = plate.src;
       });
+      COMMON_MISTAKES.forEach((m) => {
+        if (m.plateSrc) { const img = new Image(); img.src = m.plateSrc; }
+        if (m.correctPhotoSrc) { const img = new Image(); img.src = m.correctPhotoSrc; }
+      });
+      if (init.openMistakes) {
+        openMistakesModal({ mistakeId: COMMON_MISTAKES[init.startMistakeIdx]?.id });
+      }
     },
     onError: () => {
       el.loaderSpinner.hidden = true;

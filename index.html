@@ -43,6 +43,11 @@
       </div>
 
       <div class="topbar-actions">
+        <button class="top-pill top-pill-mistake" id="mistakesOpenBtn" type="button" title="Browse all 14 common prayer mistakes in order (M)">
+          <span aria-hidden="true">⚠</span>
+          <span>Common Mistakes</span>
+          <span class="mistake-count-pill">14</span>
+        </button>
         <button class="top-pill" id="matrixOpenBtn" type="button" title="Compare all four Sunni schools">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M1.5 6h13M6 6v8M10.5 6v8"/></svg>
           <span>Compare 4 Schools</span>
@@ -86,9 +91,10 @@
                 <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></svg>
                 <span>Guides</span>
               </button>
-              <button class="stage-chip-btn stage-chip-mistake" id="mistakeBtn" type="button" aria-pressed="false" hidden title="Compare common posture mistake (M)">
+              <button class="stage-chip-btn stage-chip-mistake" id="mistakeBtn" type="button" title="Open Common Mistakes photo gallery for this step (M)">
                 <span aria-hidden="true">⚠</span>
-                <span>Mistake</span>
+                <span>Mistakes</span>
+                <span class="chip-count" id="mistakeChipCount">14</span>
               </button>
               <button class="stage-chip-btn stage-chip-icon" id="themeBtn" type="button" aria-pressed="false" title="Switch lighting mood: Daylight / Lantern (T)" aria-label="Switch lighting mood">
                 <span id="themeIcon" aria-hidden="true">☾</span>
@@ -130,18 +136,6 @@
                 <g id="calloutPaths"></g>
               </svg>
               <div id="calloutPins"></div>
-            </div>
-
-            <!-- Mistake vs Correction Alert Banner -->
-            <div class="mistake-banner" id="mistakeBanner" hidden>
-              <div class="mistake-row">
-                <span class="mistake-tag">Avoid</span>
-                <span id="mistakeBannerText"></span>
-              </div>
-              <div class="mistake-row mistake-row-fix" id="mistakeFixRow" hidden>
-                <span class="fix-tag">Correct</span>
-                <span id="mistakeFixText"></span>
-              </div>
             </div>
 
             <!-- Floating Arabic Dhikr Banner inside stage bottom-left -->
@@ -354,6 +348,78 @@
       </div>
     </div>
 
+    <!-- COMMON PRAYER MISTAKES GALLERY MODAL (ORDERED STEP BY STEP) -->
+    <div class="modal-backdrop" id="mistakesModal" hidden>
+      <div class="modal-card mistakes-modal-card" role="dialog" aria-modal="true" aria-labelledby="mistakesTitle">
+        <div class="modal-header mistakes-modal-header">
+          <div>
+            <span class="panel-eyebrow mistakes-eyebrow">Ordered Step by Step · Step 01 → Taslīm &amp; Khushūʿ</span>
+            <h2 id="mistakesTitle">Common Prayer Mistakes — Mistake vs Correct</h2>
+          </div>
+          <div class="mistakes-header-actions">
+            <div class="mistakes-view-toggle" role="group" aria-label="Gallery view mode">
+              <button class="view-mode-btn is-active" id="mistakesSlideViewBtn" type="button">Slide View</button>
+              <button class="view-mode-btn" id="mistakesGridViewBtn" type="button">All in Order</button>
+            </div>
+            <button class="modal-close" id="mistakesCloseBtn" type="button" aria-label="Close common mistakes gallery">✕</button>
+          </div>
+        </div>
+
+        <div class="mistakes-filter-bar" id="mistakesFilterBar" role="group" aria-label="Filter mistakes by prayer stage">
+          <button class="m-filter-btn is-active" data-filter="all" type="button">All Mistakes (14)</button>
+          <button class="m-filter-btn" data-filter="photos" type="button">Photo Plates (6)</button>
+          <button class="m-filter-btn" data-filter="standing" type="button">Standing &amp; Gaze</button>
+          <button class="m-filter-btn" data-filter="takbir" type="button">Takbīr &amp; Qiyām</button>
+          <button class="m-filter-btn" data-filter="ruku" type="button">Rukūʿ &amp; Qawmah</button>
+          <button class="m-filter-btn" data-filter="sujud" type="button">Sujūd</button>
+          <button class="m-filter-btn" data-filter="sitting" type="button">Sitting &amp; Taslīm</button>
+        </div>
+
+        <!-- SLIDE VIEW (exact reference plate aesthetic + click-to-zoom) -->
+        <div class="mistakes-slide-wrap" id="mistakesSlideWrap">
+          <div class="mistakes-tabs" id="mistakesTabs" role="tablist" aria-label="Select mistake in prayer order"></div>
+
+          <div class="mistakes-stage" id="mistakesStage">
+            <button class="detail-nav detail-nav-prev" id="mistakesPrevBtn" type="button" aria-label="Previous mistake">‹</button>
+            <img id="mistakePlateImg" alt="" hidden />
+            <div class="mistake-composed-card" id="mistakeComposedCard" hidden></div>
+            <button class="detail-nav detail-nav-next" id="mistakesNextBtn" type="button" aria-label="Next mistake">›</button>
+            <span class="zoom-hint-chip" id="mistakeZoomChip">Click to zoom</span>
+          </div>
+
+          <div class="mistake-meta-bar" id="mistakeMetaBar">
+            <div class="mistake-meta-title-row">
+              <div class="mistake-meta-left">
+                <span class="mistake-step-pill" id="mistakeStepPill"></span>
+                <span class="mistake-severity-pill" id="mistakeSeverityPill"></span>
+                <h3 id="mistakeCardTitle"></h3>
+              </div>
+              <button class="mistake-jump-btn" id="mistakeJumpBtn" type="button">View Step in 3D →</button>
+            </div>
+            <div class="mistake-insight-grid">
+              <div class="m-insight m-insight-avoid">
+                <span>Avoid</span>
+                <p id="mistakeAvoidText"></p>
+              </div>
+              <div class="m-insight m-insight-correct">
+                <span>Correct Practice</span>
+                <p id="mistakeCorrectText"></p>
+              </div>
+              <div class="m-insight m-insight-proof">
+                <span>Authentic Basis</span>
+                <p id="mistakeProofText"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ALL IN ORDER GRID VIEW -->
+        <div class="mistakes-grid-wrap" id="mistakesGridWrap" hidden>
+          <div class="mistakes-grid" id="mistakesGrid"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- KEYBOARD SHORTCUTS MODAL -->
     <div class="modal-backdrop" id="shortcutsModal" hidden>
       <div class="modal-card shortcuts-modal-card" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
@@ -372,7 +438,7 @@
           <div class="shortcut-row"><kbd>1</kbd>–<kbd>5</kbd><span>Compare · Ḥanafī · Mālikī · Shāfiʿī · Ḥanbalī</span></div>
           <div class="shortcut-row"><kbd>C</kbd><span>Cycle camera preset</span></div>
           <div class="shortcut-row"><kbd>G</kbd><span>Toggle guides &amp; mat rings</span></div>
-          <div class="shortcut-row"><kbd>M</kbd><span>Toggle Common Mistake</span></div>
+          <div class="shortcut-row"><kbd>M</kbd><span>Open Common Mistakes Gallery</span></div>
           <div class="shortcut-row"><kbd>V</kbd><span>Open / Close HD Plates</span></div>
           <div class="shortcut-row"><kbd>T</kbd><span>Daylight / Lantern mood</span></div>
           <div class="shortcut-row"><kbd>F</kbd><span>Fullscreen / Present Mode</span></div>
