@@ -401,6 +401,8 @@ export class PrayerStage {
     this.disposed = false;
     this.rafId = 0;
     this.isContextLost = false;
+    this.isRtl = false;
+    this.labelTranslator = null;
     this.reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     // Pre-allocated scratch vectors (zero per-frame GC churn)
@@ -1090,6 +1092,11 @@ export class PrayerStage {
     if (this.guideGroup) this.guideGroup.visible = on;
   }
 
+  setLanguage(isRtl, labelTranslator = null) {
+    this.isRtl = Boolean(isRtl);
+    this.labelTranslator = labelTranslator;
+  }
+
   setCameraPreset(preset) {
     this.activeCamPreset = preset;
     const isSujud = this.activeStepId === 'sujud1' || this.activeStepId === 'sujud2';
@@ -1409,7 +1416,8 @@ export class PrayerStage {
       const ay = (-v.y * 0.5 + 0.5) * h;
       if (ax < -6 || ax > w + 6 || ay < -6 || ay > h + 6) continue;
 
-      const estW = Math.min(compact ? 156 : 216, Math.max(compact ? 96 : 114, s.label.length * (compact ? 5.6 : 6.4) + (compact ? 22 : 28)));
+      const labelText = this.labelTranslator ? this.labelTranslator(s.label) : s.label;
+      const estW = Math.min(compact ? 156 : 216, Math.max(compact ? 96 : 114, labelText.length * (compact ? 5.6 : 6.4) + (compact ? 22 : 28)));
       const padEdge = compact ? 8 : 14;
       const bodyPad = compact ? 14 : 22;
 
@@ -1447,15 +1455,19 @@ export class PrayerStage {
         lx = Math.max(minValidLx, Math.min(w - padEdge, clearX));
       }
 
-      const maxLy = side === 'left' ? dhikrTopSafe : camTopSafe;
+      const leftZoneMax = this.isRtl ? camTopSafe : dhikrTopSafe;
+      const rightZoneMax = this.isRtl ? dhikrTopSafe : camTopSafe;
+      const maxLy = side === 'left' ? leftZoneMax : rightZoneMax;
       const liftY = (spaceRight < estW && spaceLeft < estW) ? Math.min(ay - 58, 62) : (ay + (s.prefY || -24));
       const ly = Math.max(40, Math.min(maxLy, liftY));
-      items.push({ ax, ay, lx, ly, side, label: s.label, tone: s.tone, w, h });
+      items.push({ ax, ay, lx, ly, side, label: labelText, tone: s.tone, w, h });
     }
 
     // De-collide vertically per side
     for (const sideName of ['left', 'right']) {
-      const sideMaxLy = sideName === 'left' ? dhikrTopSafe : camTopSafe;
+      const sideMaxLy = sideName === 'left'
+        ? (this.isRtl ? camTopSafe : dhikrTopSafe)
+        : (this.isRtl ? dhikrTopSafe : camTopSafe);
       const group = items.filter((it) => it.side === sideName).sort((a, b) => a.ly - b.ly);
       for (let i = group.length - 2; i >= 0; i--) {
         if (group[i + 1].ly - group[i].ly < 40) {

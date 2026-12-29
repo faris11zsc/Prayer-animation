@@ -14,6 +14,7 @@ Interactive 3D prayer & jurisprudence teaching lab built with Three.js and real-
   - **Descent to Sujūd (*Nuzūl*)**: Knees-first (`Ḥanafī`, `Shāfiʿī`, `Ḥanbalī`) vs hands-first (`Mālikī`).
   - **Sitting (*Iftirāsh*, *Tawarruk*, *Iqʿāʾ*)** & **Tashahhud Index Finger**: Animated live per school.
   - **Taslīm**: Two salāms (`Ḥanafī`, `Shāfiʿī`, `Ḥanbalī`) vs single front-right salām (`Mālikī`).
+- **Bilingual English / Arabic (RTL)**: English is the default; a top-right `عربي` / `English` toggle switches the entire studio, 4-school matrix, HD plate captions, 3D callout pins, and Common Mistakes gallery instantaneously into mirrored Arabic RTL (`?lang=ar`).
 - **Ordered Common Mistakes Gallery (`M`)**: Always-visible `Common Mistakes` buttons (top bar + stage header) open a dedicated Mistake-vs-Correct comparison gallery ordered chronologically from Step 01 → Taslīm & Khushūʿ, featuring photorealistic studio comparison plates (Slide View + click-to-zoom + All-in-Order Grid View + Sahih Hadith/Qurʾān basis + one-click `"View Step in 3D"` jump).
 - **Classroom Teaching Tools**:
   - Single-row transport bar with `Seq 01–11`, `Loop Step`, and `1-Rakʿah` playback modes (`L`) + `0.5× / 1× / 1.5×` speed.

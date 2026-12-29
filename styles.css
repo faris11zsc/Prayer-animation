@@ -44,17 +44,31 @@ body {
 }
 
 .skip-link {
-  position: absolute;
-  left: -9999px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .skip-link:focus {
   left: 16px;
   top: 12px;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
   z-index: 999;
   background: var(--emerald-900);
   color: #fff;
   padding: 8px 14px;
   border-radius: 8px;
+}
+html[dir='rtl'] .skip-link:focus {
+  left: auto;
+  right: 16px;
 }
 
 /* TOP HEADER WITH SUBTLE ISLAMIC GEOMETRIC PATTERN */
@@ -195,6 +209,130 @@ body {
 }
 .top-pill-gold:hover {
   background: linear-gradient(135deg, #e7c072, var(--gold-400));
+}
+
+.top-pill-lang {
+  background: rgba(248, 245, 239, 0.96);
+  color: var(--emerald-950);
+  border-color: rgba(222, 178, 95, 0.72);
+  font-weight: 800;
+  font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
+  padding: 7px 12px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+}
+.top-pill-lang:hover {
+  background: #ffffff;
+  border-color: var(--gold-400);
+}
+.top-pill-lang:focus-visible {
+  outline: 2.5px solid var(--gold-400);
+  outline-offset: 2px;
+}
+
+/* ARABIC RTL MIRRORING (English LTR stays 100% untouched) */
+html[dir='rtl'] body {
+  font-family: 'Cairo', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+html[dir='rtl'] .dhikr-arabic,
+html[dir='rtl'] .recite-arabic,
+html[dir='rtl'] .school-emblem {
+  font-family: 'Amiri', serif;
+}
+html[dir='rtl'] .dhikr-overlay {
+  left: auto;
+  right: 12px;
+  text-align: right;
+}
+html[dir='rtl'] .camera-bar {
+  right: auto;
+  left: 12px;
+  justify-content: flex-end;
+}
+html[dir='rtl'] .orbit-hint {
+  right: auto;
+  left: 12px;
+}
+html[dir='rtl'] .callout-layer,
+html[dir='rtl'] .callout-svg,
+html[dir='rtl'] .callout-pins {
+  direction: ltr;
+}
+html[dir='rtl'] .callout-pin {
+  direction: rtl;
+  font-family: 'Cairo', system-ui, sans-serif;
+}
+html[dir='rtl'] .zoom-hint-chip {
+  right: auto;
+  left: 10px;
+}
+html[dir='rtl'] .detail-nav-prev {
+  left: auto;
+  right: 10px;
+}
+html[dir='rtl'] .detail-nav-next {
+  right: auto;
+  left: 10px;
+}
+html[dir='rtl'] .strip-num {
+  left: auto;
+  right: 2px;
+}
+html[dir='rtl'] .school-live-callout {
+  border-left: none;
+  border-right: 4px solid var(--emerald-800);
+}
+html[dir='rtl'] .essentials-list {
+  padding-left: 0;
+  padding-right: 18px;
+}
+html[dir='rtl'] .inline-plate-card,
+html[dir='rtl'] .mg-card {
+  text-align: right;
+}
+html[dir='rtl'] .fiqh-table th,
+html[dir='rtl'] .fiqh-table td {
+  text-align: right;
+}
+html[dir='rtl'] .m-insight-avoid {
+  border-left: none;
+  border-right: 3px solid #8f251c;
+}
+html[dir='rtl'] .m-insight-correct {
+  border-left: none;
+  border-right: 3px solid #0d423c;
+}
+html[dir='rtl'] .m-insight-proof {
+  border-left: none;
+  border-right: 3px solid var(--gold-500);
+}
+html[dir='rtl'] .toast {
+  right: auto;
+  left: 22px;
+}
+html[dir='rtl'] .mistakes-grid-wrap {
+  padding-right: 0;
+  padding-left: 4px;
+}
+html[dir='rtl'] .mg-half-bad {
+  border-right: none;
+  border-left: 1px solid #dfc8c4;
+}
+html[dir='rtl'] .step-badge-num,
+html[dir='rtl'] .speed-group,
+html[dir='rtl'] .recite-count-pill {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+@media (max-width: 640px) {
+  html[dir='rtl'] .camera-bar {
+    left: 10px;
+    right: 10px;
+    justify-content: flex-start;
+  }
+  html[dir='rtl'] .top-pill-gold {
+    margin-left: 0;
+    margin-right: auto;
+  }
 }
 
 /* WORKSPACE GRID (extra bottom padding clears floating ecosystem brand-bar) */

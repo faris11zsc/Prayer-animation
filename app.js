@@ -1,4 +1,18 @@
 import { SCHOOLS, PRAYER_STEPS, FULL_COMPARISON_ROWS, COMMON_MISTAKES } from './data.js';
+import {
+  AR_META,
+  AR_UI_STATIC,
+  AR_STRINGS,
+  AR_CAM_NAMES,
+  AR_PLAY_MODES,
+  AR_DOCK_LABELS,
+  AR_CALLOUTS,
+  AR_SCHOOLS,
+  AR_STEPS,
+  AR_COMPARISON_ROWS,
+  AR_PLATES,
+  AR_MISTAKES
+} from './i18n.js';
 import { PrayerStage } from './scene.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -132,13 +146,16 @@ function readInitialState() {
   const startMistakeIdx = Number.isInteger(mistakeParam) && mistakeParam >= 1 && mistakeParam <= COMMON_MISTAKES.length
     ? mistakeParam - 1
     : 0;
+  // English is ALWAYS the default unless ?lang=ar is explicitly specified
+  const lang = params.get('lang') === 'ar' ? 'ar' : 'en';
 
-  return { stepIndex, schoolId, autoCam, activeCam, sittingOverride, theme, speed, showGuides, openMistakes, startMistakeIdx };
+  return { stepIndex, schoolId, autoCam, activeCam, sittingOverride, theme, speed, showGuides, openMistakes, startMistakeIdx, lang };
 }
 
 const init = readInitialState();
 
 const state = {
+  lang: init.lang,
   stepIndex: init.stepIndex,
   schoolId: init.schoolId,
   playing: false,
@@ -239,6 +256,8 @@ const el = {
   shortcutsModal: $('#shortcutsModal'),
   shortcutsCloseBtn: $('#shortcutsCloseBtn'),
   presentBtn: $('#presentBtn'),
+  langToggleBtn: $('#langToggleBtn'),
+  langToggleLabel: $('#langToggleLabel'),
   matrixOpenBtn: $('#matrixOpenBtn'),
   matrixModal: $('#matrixModal'),
   matrixCloseBtn: $('#matrixCloseBtn'),
@@ -267,12 +286,173 @@ let lastCalloutSig = '';
 let lastReservedW = 0;
 let lastReservedH = 0;
 
+function isAr() {
+  return state.lang === 'ar';
+}
+
+function getSchoolData(school) {
+  if (!school || !isAr()) return school;
+  const ar = AR_SCHOOLS[school.id];
+  return ar ? { ...school, ...ar } : school;
+}
+
+function getStepData(step) {
+  if (!step || !isAr()) return step;
+  const ar = AR_STEPS[step.id];
+  return ar ? { ...step, ...ar } : step;
+}
+
+function getComparisonRows() {
+  return isAr() ? AR_COMPARISON_ROWS : FULL_COMPARISON_ROWS;
+}
+
+function getPlateData(plateId) {
+  const base = STUDIO_PLATES[plateId] || STUDIO_PLATES.feet;
+  if (!isAr()) return base;
+  const ar = AR_PLATES[base.id];
+  return ar ? { ...base, ...ar } : base;
+}
+
+function getMistakeData(m) {
+  if (!m || !isAr()) return m;
+  const ar = AR_MISTAKES[m.id];
+  return ar ? { ...m, ...ar } : m;
+}
+
 function currentStep() {
   return PRAYER_STEPS[state.stepIndex];
 }
 
 function currentSchool() {
   return SCHOOLS[state.schoolId];
+}
+
+/* Capture exact original English DOM strings once so EN <-> AR toggling is lossless */
+const metaDescEl = $('meta[name="description"]');
+const enMetaSnapshot = {
+  title: document.title,
+  description: metaDescEl ? metaDescEl.getAttribute('content') : ''
+};
+const enSpaceKbdEl = $('.shortcut-grid .shortcut-row:nth-child(2) kbd');
+const enSpaceKbdText = enSpaceKbdEl ? enSpaceKbdEl.textContent : 'Space';
+const enStaticSnapshots = AR_UI_STATIC.map((entry) => {
+  const node = entry.sel ? $(entry.sel) : null;
+  const titleNode = entry.titleSel ? $(entry.titleSel) : node;
+  return {
+    entry,
+    node,
+    titleNode,
+    origText: (entry.text !== undefined && node) ? node.textContent : undefined,
+    origTitle: (entry.title !== undefined && titleNode) ? titleNode.getAttribute('title') : undefined,
+    origAria: (entry.aria !== undefined && node) ? node.getAttribute('aria-label') : undefined
+  };
+});
+
+function renderTransportLabels() {
+  if (isAr()) {
+    el.prevBtn.innerHTML = `<span aria-hidden="true">▶</span> ${AR_STRINGS.prevBtn}`;
+    el.nextBtn.innerHTML = `${AR_STRINGS.nextBtn} <span aria-hidden="true">◀</span>`;
+    el.replayBtn.innerHTML = `<span aria-hidden="true">↻</span> ${AR_STRINGS.replayBtn}`;
+    el.resetBtn.innerHTML = `<span aria-hidden="true">↺</span> ${AR_STRINGS.resetBtn}`;
+    el.detailPrevBtn.textContent = '›';
+    el.detailNextBtn.textContent = '‹';
+    el.mistakesPrevBtn.textContent = '›';
+    el.mistakesNextBtn.textContent = '‹';
+  } else {
+    el.prevBtn.innerHTML = '<span aria-hidden="true">◀</span> Prev';
+    el.nextBtn.innerHTML = 'Next <span aria-hidden="true">▶</span>';
+    el.replayBtn.innerHTML = '<span aria-hidden="true">↻</span> Replay';
+    el.resetBtn.innerHTML = '<span aria-hidden="true">↺</span> Reset';
+    el.detailPrevBtn.textContent = '‹';
+    el.detailNextBtn.textContent = '›';
+    el.mistakesPrevBtn.textContent = '‹';
+    el.mistakesNextBtn.textContent = '›';
+  }
+}
+
+function renderLangToggleUI() {
+  if (isAr()) {
+    el.langToggleLabel.textContent = 'English';
+    el.langToggleBtn.title = 'Switch to English';
+    el.langToggleBtn.setAttribute('aria-label', 'Switch language to English');
+  } else {
+    el.langToggleLabel.textContent = 'عربي';
+    el.langToggleBtn.title = 'Switch to Arabic (العربية)';
+    el.langToggleBtn.setAttribute('aria-label', 'Switch language to Arabic');
+  }
+}
+
+function syncFsLabels() {
+  const on = Boolean(
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.body.classList.contains('is-presenting')
+  );
+  if (el.presentBtn) {
+    el.presentBtn.lastElementChild.textContent = isAr()
+      ? (on ? AR_STRINGS.presentExit : AR_STRINGS.presentEnter)
+      : (on ? 'Exit Fullscreen' : 'Present Mode');
+  }
+  if (el.stageFsBtn) {
+    el.stageFsBtn.classList.toggle('is-active', on);
+    el.stageFsBtn.innerHTML = isAr()
+      ? (on ? `<span aria-hidden="true">✕</span><span>${AR_STRINGS.fsExit}</span>` : `<span aria-hidden="true">⛶</span><span>${AR_STRINGS.fsEnter}</span>`)
+      : (on ? '<span aria-hidden="true">✕</span><span>Exit (ESC)</span>' : '<span aria-hidden="true">⛶</span><span>Fullscreen</span>');
+  }
+}
+
+function applyLanguage(lang, opts = {}) {
+  const { updateUrl = false, toast = false } = opts;
+  state.lang = lang === 'ar' ? 'ar' : 'en';
+  const ar = isAr();
+
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = ar ? 'rtl' : 'ltr';
+  document.title = ar ? AR_META.title : enMetaSnapshot.title;
+  if (metaDescEl) metaDescEl.setAttribute('content', ar ? AR_META.description : enMetaSnapshot.description);
+  if (enSpaceKbdEl) enSpaceKbdEl.textContent = ar ? AR_STRINGS.spaceWord : enSpaceKbdText;
+
+  for (const snap of enStaticSnapshots) {
+    const { entry, node, titleNode, origText, origTitle, origAria } = snap;
+    if (entry.text !== undefined && node) {
+      node.textContent = ar ? entry.text : origText;
+    }
+    if (entry.title !== undefined && titleNode) {
+      if (ar) titleNode.setAttribute('title', entry.title);
+      else if (origTitle !== null && origTitle !== undefined) titleNode.setAttribute('title', origTitle);
+      else titleNode.removeAttribute('title');
+    }
+    if (entry.aria !== undefined && node) {
+      if (ar) node.setAttribute('aria-label', entry.aria);
+      else if (origAria !== null && origAria !== undefined) node.setAttribute('aria-label', origAria);
+      else node.removeAttribute('aria-label');
+    }
+  }
+
+  renderLangToggleUI();
+  renderTransportLabels();
+  syncFsLabels();
+
+  stage?.setLanguage(ar, ar ? (lbl) => AR_CALLOUTS[lbl] || lbl : null);
+  lastCalloutSig = '';
+
+  renderPositionStrip();
+  renderMatrix();
+  renderUI();
+  renderPlayState();
+  selectPlate(state.activePlate);
+  if (!el.mistakesModal.hidden) renderMistakesModal();
+
+  if (updateUrl) {
+    const url = new URL(window.location.href);
+    if (ar) url.searchParams.set('lang', 'ar');
+    else url.searchParams.delete('lang');
+    window.history.replaceState({}, '', url.toString());
+  }
+
+  if (toast) {
+    showToast(ar ? 'تم التبديل إلى اللغة العربية' : 'Switched to English');
+  }
 }
 
 function showToast(msg) {
@@ -297,7 +477,10 @@ const DOCK_LABELS = {
 };
 
 function renderPositionStrip() {
-  el.positionStrip.innerHTML = PRAYER_STEPS.map((step, i) => `
+  el.positionStrip.innerHTML = PRAYER_STEPS.map((rawStep, i) => {
+    const step = getStepData(rawStep);
+    const dockLbl = isAr() ? (AR_DOCK_LABELS[rawStep.id] || step.short) : (DOCK_LABELS[rawStep.id] || step.short);
+    return `
     <button
       class="strip-item${i === state.stepIndex ? ' is-active' : ''}"
       type="button"
@@ -309,23 +492,28 @@ function renderPositionStrip() {
         <img class="strip-thumb" src="./assets/step-${step.num}.jpg" alt="${escapeHtml(step.short)}" loading="eager" decoding="async" />
         <span class="strip-num">${step.num}</span>
       </span>
-      <span class="strip-name">${escapeHtml(DOCK_LABELS[step.id] || step.short)}</span>
+      <span class="strip-name">${escapeHtml(dockLbl)}</span>
     </button>
-  `).join('');
+  `;
+  }).join('');
 
-  el.timelineSegments.innerHTML = PRAYER_STEPS.map((step, i) => `
+  el.timelineSegments.innerHTML = PRAYER_STEPS.map((rawStep, i) => {
+    const step = getStepData(rawStep);
+    const aria = isAr() ? AR_STRINGS.goToStepAria(step.num, step.short) : `Go to step ${step.num}: ${step.short}`;
+    return `
     <button
       class="timeline-seg"
       type="button"
       data-seg-index="${i}"
       title="${escapeHtml(`${step.num} · ${step.short}`)}"
-      aria-label="Go to step ${step.num}: ${escapeHtml(step.short)}"
+      aria-label="${escapeHtml(aria)}"
     ></button>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function renderMatrix() {
-  el.matrixBody.innerHTML = FULL_COMPARISON_ROWS.map((row) => `
+  el.matrixBody.innerHTML = getComparisonRows().map((row) => `
     <tr>
       <td>${escapeHtml(row.topic)}</td>
       <td data-school="hanafi">${escapeHtml(row.hanafi)}</td>
@@ -433,30 +621,37 @@ function renderThemeUI() {
   el.themeBtn.setAttribute('aria-pressed', String(isLantern));
   el.themeBtn.classList.toggle('is-active', isLantern);
   el.themeIcon.textContent = isLantern ? '☀' : '☾';
-  el.themeBtn.title = isLantern
-    ? 'Switch to bright Daylight studio (T)'
-    : 'Switch to warm Lantern sanctuary mood (T)';
+  el.themeBtn.title = isAr()
+    ? (isLantern ? AR_STRINGS.themeTitleToDay : AR_STRINGS.themeTitleToLantern)
+    : (isLantern
+      ? 'Switch to bright Daylight studio (T)'
+      : 'Switch to warm Lantern sanctuary mood (T)');
 }
 
 function renderPlayModeUI() {
   const mode = PLAY_MODES.find((m) => m.id === state.playMode) || PLAY_MODES[0];
-  el.playModeLabel.textContent = mode.label;
-  el.playModeBtn.title = `${mode.title} (press L to switch)`;
+  const arMode = AR_PLAY_MODES[mode.id];
+  el.playModeLabel.textContent = isAr() ? arMode.label : mode.label;
+  el.playModeBtn.title = isAr()
+    ? `${arMode.title} (اضغط L للتبديل)`
+    : `${mode.title} (press L to switch)`;
   el.playModeBtn.classList.toggle('is-mode-special', mode.id !== 'seq');
 }
 
 function renderUI() {
-  const step = currentStep();
-  const school = currentSchool();
+  const step = getStepData(currentStep());
+  const school = getSchoolData(currentSchool());
   const total = PRAYER_STEPS.length;
 
   el.stepNumBadge.textContent = `${step.num} / ${String(total).padStart(2, '0')}`;
   el.stepKickerBadge.textContent = step.kicker;
   el.diffPill.dataset.state = step.differsAcrossSchools ? 'differ' : 'agree';
-  el.diffPill.textContent = step.differsAcrossSchools ? 'Schools Differ' : 'All 4 Agree';
+  el.diffPill.textContent = isAr()
+    ? (step.differsAcrossSchools ? AR_STRINGS.schoolsDiffer : AR_STRINGS.agreeAll)
+    : (step.differsAcrossSchools ? 'Schools Differ' : 'All 4 Agree');
 
   el.overlayArabic.textContent = step.arabic;
-  el.overlayTranslit.textContent = step.translit;
+  el.overlayTranslit.textContent = isAr() ? step.meaning : step.translit;
 
   // Segmented progress track
   $$('.timeline-seg').forEach((seg, idx) => {
@@ -480,9 +675,11 @@ function renderUI() {
   // Always-visible Common Mistakes count pill for this step
   const stepMistakes = COMMON_MISTAKES.filter((m) => m.stepId === step.id || (step.id === 'sujud2' && m.stepId === 'sujud1') || (step.id === 'tashahhud2' && m.stepId === 'tashahhud1'));
   el.mistakeChipCount.textContent = stepMistakes.length ? String(stepMistakes.length) : String(COMMON_MISTAKES.length);
-  el.mistakeBtn.title = stepMistakes.length
-    ? `Open ${stepMistakes.length} mistake${stepMistakes.length > 1 ? 's' : ''} for ${step.short} (all 14 in gallery · M)`
-    : 'Open all 14 common prayer mistakes ordered step by step (M)';
+  el.mistakeBtn.title = isAr()
+    ? (stepMistakes.length ? AR_STRINGS.mistakeBtnTitleCount(stepMistakes.length, step.short) : AR_STRINGS.mistakeBtnTitleAll)
+    : (stepMistakes.length
+      ? `Open ${stepMistakes.length} mistake${stepMistakes.length > 1 ? 's' : ''} for ${step.short} (all 14 in gallery · M)`
+      : 'Open all 14 common prayer mistakes ordered step by step (M)');
 
   // School Panel
   el.schoolTitle.textContent = school.name;
@@ -502,19 +699,22 @@ function renderUI() {
   });
 
   // Briefing Card
-  el.poseStepLabel.textContent = `Step ${step.num} of ${total} · ${step.kicker}`;
+  el.poseStepLabel.textContent = isAr()
+    ? AR_STRINGS.stepOf(step.num, total, step.kicker)
+    : `Step ${step.num} of ${total} · ${step.kicker}`;
   el.poseTitle.textContent = step.title;
   el.poseSummary.textContent = step.summary;
   el.reciteArabic.textContent = step.arabic;
   el.reciteTranslit.textContent = step.translit;
+  el.reciteTranslit.hidden = isAr();
   el.reciteMeaning.textContent = step.meaning;
-  el.reciteCountPill.textContent = step.dhikrCount || 'Recite';
+  el.reciteCountPill.textContent = step.dhikrCount || (isAr() ? 'قراءة' : 'Recite');
   el.essentialsList.innerHTML = step.essentials.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
   el.teacherCueText.textContent = step.teacherCue;
 
   const recPlateId = preferredPlateForStep(step.id);
   if (recPlateId && STUDIO_PLATES[recPlateId]) {
-    const p = STUDIO_PLATES[recPlateId];
+    const p = getPlateData(recPlateId);
     el.inlinePlateCard.hidden = false;
     el.inlinePlateImg.src = p.src;
     el.inlinePlateImg.alt = p.title;
@@ -549,7 +749,9 @@ function renderPlayState() {
   el.playBtn.classList.toggle('is-playing', state.playing);
   el.playBtn.setAttribute('aria-pressed', String(state.playing));
   el.playGlyph.textContent = state.playing ? '⏸' : '▶';
-  el.playBtnLabel.textContent = state.playing ? 'Pause' : 'Play Prayer';
+  el.playBtnLabel.textContent = isAr()
+    ? (state.playing ? AR_STRINGS.playPause : AR_STRINGS.playStart)
+    : (state.playing ? 'Pause' : 'Play Prayer');
 }
 
 function goToStep(nextIdx, options = {}) {
@@ -628,14 +830,18 @@ function cyclePlayMode() {
   const next = PLAY_MODES[(idx + 1) % PLAY_MODES.length];
   state.playMode = next.id;
   renderPlayModeUI();
-  showToast(`Mode: ${next.label} — ${next.title}`);
+  const label = isAr() ? AR_PLAY_MODES[next.id].label : next.label;
+  const title = isAr() ? AR_PLAY_MODES[next.id].title : next.title;
+  showToast(isAr() ? `الوضع: ${label} — ${title}` : `Mode: ${label} — ${title}`);
   if (state.playing) scheduleNextPlayStep();
 }
 
 function setPlateZoom(on, originEvent = null) {
   state.plateZoomed = Boolean(on);
   el.detailStage.classList.toggle('is-zoomed', state.plateZoomed);
-  el.zoomHintChip.textContent = state.plateZoomed ? 'Click to reset zoom' : 'Click to zoom';
+  el.zoomHintChip.textContent = isAr()
+    ? (state.plateZoomed ? AR_STRINGS.zoomReset : AR_STRINGS.zoomHint)
+    : (state.plateZoomed ? 'Click to reset zoom' : 'Click to zoom');
   if (state.plateZoomed && originEvent) {
     const r = el.detailStage.getBoundingClientRect();
     const xPct = Math.max(0, Math.min(100, ((originEvent.clientX - r.left) / r.width) * 100));
@@ -647,7 +853,7 @@ function setPlateZoom(on, originEvent = null) {
 }
 
 function selectPlate(plateId) {
-  const plate = STUDIO_PLATES[plateId] || STUDIO_PLATES.feet;
+  const plate = getPlateData(plateId);
   state.activePlate = plate.id;
   setPlateZoom(false);
   el.detailPlateImg.src = plate.src;
@@ -682,7 +888,9 @@ function setMistakeZoom(on, originEvent = null) {
   el.mistakesStage.classList.add('has-zoom');
   el.mistakesStage.classList.toggle('is-zoomed', state.mistakeZoomed);
   el.mistakeZoomChip.hidden = false;
-  el.mistakeZoomChip.textContent = state.mistakeZoomed ? 'Click to reset zoom' : 'Click to zoom';
+  el.mistakeZoomChip.textContent = isAr()
+    ? (state.mistakeZoomed ? AR_STRINGS.zoomReset : AR_STRINGS.zoomHint)
+    : (state.mistakeZoomed ? 'Click to reset zoom' : 'Click to zoom');
   if (state.mistakeZoomed && originEvent) {
     const r = el.mistakesStage.getBoundingClientRect();
     const xPct = Math.max(0, Math.min(100, ((originEvent.clientX - r.left) / r.width) * 100));
@@ -701,7 +909,8 @@ function renderMistakesModal() {
     activeIdx = 0;
     state.activeMistakeId = list[0].id;
   }
-  const m = list[activeIdx];
+  const m = getMistakeData(list[activeIdx]);
+  const ar = isAr();
 
   // Filter pills
   $$('.m-filter-btn', el.mistakesFilterBar).forEach((btn) => {
@@ -716,13 +925,16 @@ function renderMistakesModal() {
   el.mistakesGridWrap.hidden = isSlide;
 
   if (isSlide) {
-    el.mistakesTabs.innerHTML = list.map((item) => `
+    el.mistakesTabs.innerHTML = list.map((raw) => {
+      const item = getMistakeData(raw);
+      return `
       <button class="mistake-tab${item.id === m.id ? ' is-active' : ''}" type="button" data-mistake-id="${escapeHtml(item.id)}" role="tab" aria-selected="${item.id === m.id}">
         <span class="mt-num">${escapeHtml(item.num)}</span>
         <span>${escapeHtml(item.short)}</span>
-        ${item.plateSrc ? '<span class="mt-dot" title="Photorealistic comparison plate"></span>' : ''}
+        ${item.plateSrc ? `<span class="mt-dot" title="${ar ? 'لوحة مقارنة مصوّرة' : 'Photorealistic comparison plate'}"></span>` : ''}
       </button>
-    `).join('');
+    `;
+    }).join('');
 
     setMistakeZoom(false);
     if (m.plateSrc) {
@@ -740,24 +952,24 @@ function renderMistakesModal() {
       el.mistakeComposedCard.innerHTML = `
         <div class="mc-panel mc-panel-mistake">
           <div class="mc-head">
-            <strong>MISTAKE</strong>
+            <strong>${ar ? AR_STRINGS.mistakeLabel : 'MISTAKE'}</strong>
             <span>${escapeHtml(m.mistakeSubtitle)}</span>
           </div>
           <div class="mc-body">
             <div class="mc-badge-icon" aria-hidden="true">✕</div>
             <p>${escapeHtml(m.mistakeDesc)}</p>
-            <span class="mc-pending-tag">Illustration Plate Coming Soon</span>
+            <span class="mc-pending-tag">${ar ? AR_STRINGS.comingSoon : 'Illustration Plate Coming Soon'}</span>
           </div>
         </div>
         <div class="mc-divider" aria-hidden="true"></div>
         <div class="mc-panel mc-panel-correct">
           <div class="mc-head">
-            <strong>CORRECT</strong>
+            <strong>${ar ? AR_STRINGS.correctLabel : 'CORRECT'}</strong>
             <span>${escapeHtml(m.correctSubtitle)}</span>
           </div>
           <div class="mc-body${m.correctPhotoSrc ? ' has-photo' : ''}">
             ${m.correctPhotoSrc
-              ? `<img src="${escapeHtml(m.correctPhotoSrc)}" alt="Correct posture: ${escapeHtml(m.correctSubtitle)}" />`
+              ? `<img src="${escapeHtml(m.correctPhotoSrc)}" alt="${ar ? 'الصواب:' : 'Correct posture:'} ${escapeHtml(m.correctSubtitle)}" />`
               : `<div class="mc-badge-icon" aria-hidden="true">✓</div><p>${escapeHtml(m.correctDesc)}</p>`}
           </div>
         </div>
@@ -775,33 +987,36 @@ function renderMistakesModal() {
     const activeTab = $(`.mistake-tab[data-mistake-id="${m.id}"]`, el.mistakesTabs);
     activeTab?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   } else {
-    el.mistakesGrid.innerHTML = list.map((item) => `
+    el.mistakesGrid.innerHTML = list.map((raw) => {
+      const item = getMistakeData(raw);
+      return `
       <button class="mg-card" type="button" data-open-mistake="${escapeHtml(item.id)}">
         <div class="mg-media">
           ${item.plateSrc
             ? `<img src="${escapeHtml(item.plateSrc)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
             : `<div class="mg-split-mini">
                 <div class="mg-half mg-half-bad">
-                  <strong>MISTAKE</strong>
+                  <strong>${ar ? AR_STRINGS.mistakeLabel : 'MISTAKE'}</strong>
                   <span>${escapeHtml(item.mistakeSubtitle)}</span>
                 </div>
                 <div class="mg-half mg-half-good">
                   ${item.correctPhotoSrc
-                    ? `<img src="${escapeHtml(item.correctPhotoSrc)}" alt="Correct: ${escapeHtml(item.correctSubtitle)}" loading="lazy" />`
-                    : `<strong>CORRECT</strong><span>${escapeHtml(item.correctSubtitle)}</span>`}
+                    ? `<img src="${escapeHtml(item.correctPhotoSrc)}" alt="${ar ? 'الصواب:' : 'Correct:'} ${escapeHtml(item.correctSubtitle)}" loading="lazy" />`
+                    : `<strong>${ar ? AR_STRINGS.correctLabel : 'CORRECT'}</strong><span>${escapeHtml(item.correctSubtitle)}</span>`}
                 </div>
               </div>`}
         </div>
         <div class="mg-body">
           <div class="mg-meta">
             <span>#${escapeHtml(item.num)} · ${escapeHtml(item.stepLabel)}</span>
-            <span class="${item.plateSrc ? 'mg-photo-tag' : 'mg-pending-tag'}">${item.plateSrc ? 'Photo Plate' : 'Guide Card'}</span>
+            <span class="${item.plateSrc ? 'mg-photo-tag' : 'mg-pending-tag'}">${item.plateSrc ? (ar ? AR_STRINGS.photoPlateTag : 'Photo Plate') : (ar ? AR_STRINGS.guideCardTag : 'Guide Card')}</span>
           </div>
           <h4>${escapeHtml(item.title)}</h4>
           <p>${escapeHtml(item.correctDesc)}</p>
         </div>
       </button>
-    `).join('');
+    `;
+    }).join('');
   }
 }
 
@@ -856,26 +1071,35 @@ function selectSchool(schoolId) {
     sittingOverride: 'auto'
   });
   savePrefs();
-  showToast(`${school.name} active`);
+  const sData = getSchoolData(school);
+  showToast(isAr() ? AR_STRINGS.schoolActiveToast(sData.name) : `${sData.name} active`);
 }
 
 function selectFootLens(lens) {
   state.sittingOverride = lens || 'auto';
   const step = currentStep();
   const school = currentSchool();
+  const sData = getSchoolData(school);
   renderUI();
   stage?.setState(step.id, step.id, school, {
     showMistake: false,
     autoCam: false,
     sittingOverride: state.sittingOverride
   });
-  const names = {
-    auto: `${school.short} default sitting posture`,
-    iftirash: 'Iftirāsh · Sitting on flat left foot',
-    tawarruk: 'Tawarruk · Seat on mat, left foot tucked right',
-    iqaa: 'Iqʿāʾ · Sitting upright on both heels'
-  };
-  showToast(names[state.sittingOverride] || names.auto);
+  if (isAr()) {
+    const msg = state.sittingOverride === 'auto'
+      ? AR_STRINGS.footToast.auto(sData.short)
+      : (AR_STRINGS.footToast[state.sittingOverride] || AR_STRINGS.footToast.auto(sData.short));
+    showToast(msg);
+  } else {
+    const names = {
+      auto: `${sData.short} default sitting posture`,
+      iftirash: 'Iftirāsh · Sitting on flat left foot',
+      tawarruk: 'Tawarruk · Seat on mat, left foot tucked right',
+      iqaa: 'Iqʿāʾ · Sitting upright on both heels'
+    };
+    showToast(names[state.sittingOverride] || names.auto);
+  }
 }
 
 function toggleTheme() {
@@ -884,7 +1108,9 @@ function toggleTheme() {
   renderThemeUI();
   lastCalloutSig = '';
   savePrefs();
-  showToast(state.theme === 'lantern' ? 'Lantern sanctuary lighting' : 'Daylight studio lighting');
+  showToast(isAr()
+    ? (state.theme === 'lantern' ? AR_STRINGS.themeToastLantern : AR_STRINGS.themeToastDay)
+    : (state.theme === 'lantern' ? 'Lantern sanctuary lighting' : 'Daylight studio lighting'));
 }
 
 async function copyShareLink() {
@@ -893,6 +1119,7 @@ async function copyShareLink() {
   url.search = '';
   url.searchParams.set('step', step.id);
   url.searchParams.set('school', state.schoolId);
+  if (isAr()) url.searchParams.set('lang', 'ar');
   if (!state.autoCam) url.searchParams.set('cam', state.activeCam);
   if (state.sittingOverride !== 'auto') url.searchParams.set('foot', state.sittingOverride);
   if (state.theme === 'lantern') url.searchParams.set('theme', 'lantern');
@@ -900,9 +1127,9 @@ async function copyShareLink() {
 
   try {
     await navigator.clipboard.writeText(link);
-    showToast('Direct lesson link copied!');
+    showToast(isAr() ? AR_STRINGS.shareCopied : 'Direct lesson link copied!');
   } catch {
-    window.prompt('Copy this lesson link:', link);
+    window.prompt(isAr() ? AR_STRINGS.sharePrompt : 'Copy this lesson link:', link);
   }
 }
 
@@ -919,23 +1146,25 @@ function bindEvents() {
   el.playModeBtn.addEventListener('click', cyclePlayMode);
   el.replayBtn.addEventListener('click', () => {
     const step = currentStep();
+    const sData = getStepData(step);
     stage?.replayStep(step.id, currentSchool(), false);
-    showToast(`Replaying ${step.short}`);
+    showToast(isAr() ? AR_STRINGS.replayToast(sData.short) : `Replaying ${sData.short}`);
   });
   el.resetBtn.addEventListener('click', () => {
     stopPlay();
     goToStep(0);
-    showToast('Reset to Step 01');
+    showToast(isAr() ? AR_STRINGS.resetToast : 'Reset to Step 01');
   });
 
   el.demoRiseBtn.addEventListener('click', () => {
     const school = currentSchool();
+    const sData = getSchoolData(school);
     stage?.demoFirstTashahhudRise(school);
-    showToast(
-      school.rafAfterTashahhud
+    showToast(isAr()
+      ? (school.rafAfterTashahhud ? AR_STRINGS.riseDemoShafii : AR_STRINGS.riseDemoOther(sData.short))
+      : (school.rafAfterTashahhud
         ? 'Shāfiʿī: rising with Rafʿ al-Yadayn after 1st Tashahhud'
-        : `${school.short}: rising directly without extra hand lift`
-    );
+        : `${sData.short}: rising directly without extra hand lift`));
   });
 
   el.guidesBtn.addEventListener('click', () => {
@@ -1002,13 +1231,17 @@ function bindEvents() {
   el.themeBtn.addEventListener('click', toggleTheme);
   el.shareBtn.addEventListener('click', copyShareLink);
 
+  el.langToggleBtn.addEventListener('click', () => {
+    applyLanguage(isAr() ? 'en' : 'ar', { updateUrl: true, toast: true });
+  });
+
   el.snapshotBtn.addEventListener('click', () => {
     const step = currentStep();
     const school = currentSchool();
     const label = school.id === 'all' ? 'All Schools' : school.short;
     const ok = stage?.captureSnapshot(`Salah Studio Step ${step.num} ${step.short} (${label}).png`);
-    if (ok) showToast('HD snapshot saved as PNG');
-    else showToast('Stage still loading — try again in a moment');
+    if (ok) showToast(isAr() ? AR_STRINGS.snapshotOk : 'HD snapshot saved as PNG');
+    else showToast(isAr() ? AR_STRINGS.snapshotBusy : 'Stage still loading — try again in a moment');
   });
 
   $$('.school-tab').forEach((tab) => {
@@ -1047,7 +1280,7 @@ function bindEvents() {
       stage?.setSpeed(state.speed);
       if (state.playing) startPlay();
       savePrefs();
-      showToast(`Animation speed: ${state.speed}×`);
+      showToast(isAr() ? AR_STRINGS.speedToast(state.speed) : `Animation speed: ${state.speed}×`);
     });
   });
 
@@ -1069,28 +1302,13 @@ function bindEvents() {
     state.autoCam = !state.autoCam;
     el.autoCamToggle.setAttribute('aria-pressed', String(state.autoCam));
     savePrefs();
-    showToast(state.autoCam ? 'Auto-frame camera enabled' : 'Manual camera locked');
+    showToast(isAr()
+      ? (state.autoCam ? AR_STRINGS.autoCamOn : AR_STRINGS.autoCamOff)
+      : (state.autoCam ? 'Auto-frame camera enabled' : 'Manual camera locked'));
   });
 
-  function isFullscreenActive() {
-    return Boolean(
-      document.fullscreenElement ||
-      document.webkitFullscreenElement ||
-      document.body.classList.contains('is-presenting')
-    );
-  }
-
   function syncFullscreenUI() {
-    const on = isFullscreenActive();
-    if (el.presentBtn) {
-      el.presentBtn.lastElementChild.textContent = on ? 'Exit Fullscreen' : 'Present Mode';
-    }
-    if (el.stageFsBtn) {
-      el.stageFsBtn.classList.toggle('is-active', on);
-      el.stageFsBtn.innerHTML = on
-        ? '<span aria-hidden="true">✕</span><span>Exit (ESC)</span>'
-        : '<span aria-hidden="true">⛶</span><span>Fullscreen</span>';
-    }
+    syncFsLabels();
     setTimeout(() => stage?.handleResize(), 60);
   }
 
@@ -1187,30 +1405,34 @@ function bindEvents() {
       return;
     }
 
+    // Direction-aware Arrow keys (in RTL, ArrowLeft moves forward & ArrowRight moves back)
+    const stepDelta = (key) => {
+      if (key === 'ArrowRight') return isAr() ? -1 : 1;
+      if (key === 'ArrowLeft') return isAr() ? 1 : -1;
+      return 0;
+    };
+
     // Arrow keys browse mistakes gallery when open
     if (!el.mistakesModal.hidden) {
       if (state.mistakeView === 'slide') {
-        if (e.key === 'ArrowRight') { e.preventDefault(); stepMistake(1); return; }
-        if (e.key === 'ArrowLeft') { e.preventDefault(); stepMistake(-1); return; }
+        const d = stepDelta(e.key);
+        if (d) { e.preventDefault(); stepMistake(d); return; }
       }
       if (e.key.toLowerCase() === 'm') { closeMistakesModal(); return; }
     }
 
     // Arrow keys browse HD plates when detail modal is open
     if (!el.detailModal.hidden) {
-      if (e.key === 'ArrowRight') { e.preventDefault(); stepPlate(1); return; }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); stepPlate(-1); return; }
+      const d = stepDelta(e.key);
+      if (d) { e.preventDefault(); stepPlate(d); return; }
     }
 
     const k = e.key.toLowerCase();
-    if (e.key === 'ArrowRight') {
+    const navDelta = stepDelta(e.key);
+    if (navDelta) {
       e.preventDefault();
       stopPlay();
-      goToStep(state.stepIndex + 1);
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      stopPlay();
-      goToStep(state.stepIndex - 1);
+      goToStep(state.stepIndex + navDelta);
     } else if (e.key === ' ') {
       e.preventDefault();
       togglePlay();
@@ -1232,7 +1454,9 @@ function bindEvents() {
       state.activeCam = CAM_ORDER[(idx + 1) % CAM_ORDER.length];
       renderUI();
       stage?.setCameraPreset(state.activeCam);
-      showToast(`Camera: ${state.activeCam === 'threeQuarter' ? '3/4 View' : state.activeCam}`);
+      showToast(isAr()
+        ? AR_STRINGS.camToast(AR_CAM_NAMES[state.activeCam] || state.activeCam)
+        : `Camera: ${state.activeCam === 'threeQuarter' ? '3/4 View' : state.activeCam}`);
     } else if (k === 'v') {
       if (el.detailModal.hidden) openDetailModal();
       else { el.detailModal.hidden = true; setPlateZoom(false); }
@@ -1245,10 +1469,7 @@ function bindEvents() {
   });
 }
 
-renderPositionStrip();
-renderMatrix();
-renderUI();
-renderPlayState();
+applyLanguage(state.lang, { updateUrl: false, toast: false });
 bindEvents();
 
 // Release WebGL GPU context cleanly on navigation or reload
@@ -1260,10 +1481,11 @@ window.addEventListener('pagehide', () => {
 try {
   stage = new PrayerStage(el.canvasMount, {
     onProgress: (pct) => {
-      el.loaderText.textContent = `Loading 3D prayer figure (${pct}%)…`;
+      el.loaderText.textContent = isAr() ? AR_STRINGS.loadingProgress(pct) : `Loading 3D prayer figure (${pct}%)…`;
     },
     onReady: () => {
       el.loaderOverlay.hidden = true;
+      stage.setLanguage(isAr(), isAr() ? (lbl) => AR_CALLOUTS[lbl] || lbl : null);
       stage.setTheme(state.theme);
       stage.setSpeed(state.speed);
       stage.setGuides(state.showGuides);
@@ -1289,12 +1511,12 @@ try {
     },
     onError: () => {
       el.loaderSpinner.hidden = true;
-      el.loaderText.textContent = 'Could not load 3D figure. Please serve over HTTP/HTTPS and reload.';
+      el.loaderText.textContent = isAr() ? AR_STRINGS.loadingError : 'Could not load 3D figure. Please serve over HTTP/HTTPS and reload.';
     },
     onContextLost: () => {
       el.loaderOverlay.hidden = false;
       el.loaderSpinner.hidden = false;
-      el.loaderText.textContent = 'Graphics context paused — restoring 3D view…';
+      el.loaderText.textContent = isAr() ? AR_STRINGS.contextLost : 'Graphics context paused — restoring 3D view…';
     },
     onContextRestored: () => {
       el.loaderOverlay.hidden = true;
@@ -1310,5 +1532,7 @@ try {
 } catch (err) {
   console.error('WebGL initialization failed', err);
   el.loaderSpinner.hidden = true;
-  el.loaderText.textContent = 'WebGL is unavailable in this browser. You can still browse all 7 HD reference plates and the 4-school comparison table.';
+  el.loaderText.textContent = isAr()
+    ? AR_STRINGS.webglError
+    : 'WebGL is unavailable in this browser. You can still browse all 7 HD reference plates and the 4-school comparison table.';
 }
