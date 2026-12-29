@@ -154,6 +154,8 @@ export const PRAYER_STEPS = [
       "Intention (niyyah) is settled silently in the heart for Allah."
     ],
     mistakeLabel: null,
+    dhikrCount: "Quietly",
+    differsAcrossSchools: false,
     teacherCue: "Pause in stillness before raising the hands so the heart arrives before the body moves.",
     schoolRow: (s) => ({
       label: "Intention & Standing",
@@ -181,6 +183,8 @@ export const PRAYER_STEPS = [
       "Saying Allāhu akbar enters the sacred state of prayer (iḥrām)."
     ],
     mistakeLabel: null,
+    dhikrCount: "×1",
+    differsAcrossSchools: false,
     teacherCue: "All four schools unite here: lifting the hands symbolizes leaving worldly distractions behind.",
     schoolRow: () => ({
       label: "Opening Rafʿ al-Yadayn",
@@ -204,6 +208,8 @@ export const PRAYER_STEPS = [
       "Recite Al-Fātiḥah calmly and deliberately, pausing at each verse."
     ],
     mistakeLabel: null,
+    dhikrCount: "Recite",
+    differsAcrossSchools: true,
     teacherCue: "Switch the school tabs right now so students can watch the hands glide between below-navel, above-navel, and sadl.",
     schoolRow: (s) => ({
       label: "Hand Placement (Qiyām)",
@@ -228,6 +234,9 @@ export const PRAYER_STEPS = [
     ],
     mistakeLabel: "Mistake: Rounded back & drooping head",
     mistakeSummary: "Avoid hunching the upper back or dropping the head below the spine line; hinge cleanly from the hips with knees straight.",
+    mistakeFix: "Hinge at the hips until the spine is flat and horizontal, head level with the back, legs straight.",
+    dhikrCount: "×3",
+    differsAcrossSchools: true,
     teacherCue: "Switch to Side Profile and toggle 'Common Mistake' to show students the difference between a rounded hunch and a straight horizontal back.",
     schoolRow: (s) => ({
       label: "Rafʿ Before Rukūʿ",
@@ -254,6 +263,9 @@ export const PRAYER_STEPS = [
     ],
     mistakeLabel: "Mistake: Rushing forward without standing straight",
     mistakeSummary: "Stopping halfway up and dropping immediately into sujūd violates ṭumaʾnīnah (calmness in every pillar).",
+    mistakeFix: "Stand completely upright and pause in stillness until every joint settles before descending.",
+    dhikrCount: "×1",
+    differsAcrossSchools: true,
     teacherCue: "Remind students: Qawmah is an independent pillar of prayer — pause so every bone settles before going down.",
     schoolRow: (s) => ({
       label: "Rafʿ Rising from Rukūʿ",
@@ -280,6 +292,9 @@ export const PRAYER_STEPS = [
     ],
     mistakeLabel: "Mistake: Forearms resting flat & toes lifted",
     mistakeSummary: "Do not rest forearms/elbows flat on the floor (explicitly forbidden in Hadith) or let the toes lift off the mat.",
+    mistakeFix: "Lift elbows cleanly off the mat, keep upper arms clear of sides, and brace all toes toward Qiblah.",
+    dhikrCount: "×3",
+    differsAcrossSchools: true,
     teacherCue: "Watch the transition in Slow-Mo (0.5×): Jumhūr brings knees down first, whereas Mālikī reaches hands down first!",
     schoolRow: (s) => ({
       label: "Descent (Nuzūl) & Elbows",
@@ -306,6 +321,9 @@ export const PRAYER_STEPS = [
     ],
     mistakeLabel: "Mistake: Slouching or bouncing immediately back down",
     mistakeSummary: "Do not lift your head halfway and drop straight into the second prostration; sit fully upright first.",
+    mistakeFix: "Settle completely upright with hands flat on thighs/knees and pause calmly before the second sajdah.",
+    dhikrCount: "×1–3",
+    differsAcrossSchools: true,
     teacherCue: "Switch to 'Feet Focus' and toggle between Iftirāsh, Tawarruk, and Iqʿāʾ (إقعاء) right below the 3D stage so students see the heel & toe positions clearly!",
     schoolRow: (s) => ({
       label: "Sitting Posture",
@@ -331,6 +349,8 @@ export const PRAYER_STEPS = [
       "Shāfiʿī note: brief pause sitting (jalsat al-istirāḥah) before standing for rakʿah 2 or 4."
     ],
     mistakeLabel: null,
+    dhikrCount: "×3",
+    differsAcrossSchools: true,
     teacherCue: "Use this moment to mention Jalsat al-Istirāḥah: in Shāfiʿī fiqh you pause briefly sitting before pushing up to the next rakʿah.",
     schoolRow: (s) => ({
       label: "Rising After 2nd Sujūd (Rakʿah 1 / 3)",
@@ -356,6 +376,8 @@ export const PRAYER_STEPS = [
       "Iftirāsh in Ḥanafī, Shāfiʿī, and Ḥanbalī; Tawarruk in Mālikī."
     ],
     mistakeLabel: null,
+    dhikrCount: "Recite",
+    differsAcrossSchools: true,
     teacherCue: "Zoom to 'Hands Focus' and toggle each school to show the 4 distinct right-index-finger traditions, plus Shāfiʿī rafʿ al-yadayn when standing up afterward!",
     schoolRow: (s) => ({
       label: "Finger & Rising After 1st Tashahhud",
@@ -379,6 +401,8 @@ export const PRAYER_STEPS = [
       "Recite At-Taḥiyyāt, Ṣalāh Ibrāhīmiyyah, and seek refuge from four trials before Salām."
     ],
     mistakeLabel: null,
+    dhikrCount: "Recite",
+    differsAcrossSchools: true,
     teacherCue: "Click 'Rear / Feet' and switch between Ḥanafī and Shāfiʿī/Mālikī/Ḥanbalī — students immediately see the left foot slide out into Tawarruk!",
     schoolRow: (s) => ({
       label: "Final Sitting Foot Posture",
@@ -402,6 +426,8 @@ export const PRAYER_STEPS = [
       "Jumhūr (Ḥanafī, Shāfiʿī, Ḥanbalī): two salāms. Mālikī: one salām slightly right."
     ],
     mistakeLabel: null,
+    dhikrCount: "Right · Left",
+    differsAcrossSchools: true,
     teacherCue: "Switch between Mālikī and the other schools here to illustrate the single front-right salām vs two full salāms.",
     schoolRow: (s) => ({
       label: "One Salām or Two",

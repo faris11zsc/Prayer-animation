@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0d3b37" />
+    <meta name="theme-color" content="#0d3834" />
     <meta
       name="description"
       content="Interactive 3D Salah Teaching Studio for demonstrating authentic prayer postures, smooth transitions, and the four Sunni madhhabs live to students."
@@ -30,7 +30,12 @@
 
     <header class="topbar">
       <div class="topbar-left">
-        <div class="brand-emblem" aria-hidden="true">☪</div>
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M18.6 5.2a8.8 8.8 0 1 0 4.2 14.3A7.2 7.2 0 1 1 18.6 5.2Z" fill="currentColor"/>
+            <path d="m20.5 7.2.7 1.8 1.9.1-1.5 1.2.5 1.9-1.6-1-1.6 1 .5-1.9-1.5-1.2 1.9-.1.7-1.8Z" fill="currentColor"/>
+          </svg>
+        </div>
         <div class="brand-text">
           <h1>Salah 3D Studio</h1>
           <p>Live 3D posture, motion &amp; four-madhhab teaching lab</p>
@@ -38,20 +43,30 @@
       </div>
 
       <div class="topbar-actions">
-        <button class="top-pill" id="matrixOpenBtn" type="button">
-          <span aria-hidden="true">▤</span> Compare All 4 Schools
+        <button class="top-pill" id="matrixOpenBtn" type="button" title="Compare all four Sunni schools">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M1.5 6h13M6 6v8M10.5 6v8"/></svg>
+          <span>Compare 4 Schools</span>
         </button>
-        <button class="top-pill" id="autoCamToggle" type="button" aria-pressed="true" title="Automatically adjust camera angle for each posture">
-          <span class="dot-indicator"></span> Auto-Frame Camera
+        <button class="top-pill" id="autoCamToggle" type="button" aria-pressed="true" title="Automatically frame camera for each posture">
+          <span class="dot-indicator"></span>
+          <span>Auto-Frame</span>
+        </button>
+        <button class="top-pill top-pill-icon" id="shareBtn" type="button" title="Copy direct link to current step &amp; school">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.7 9.3a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-1 1"/><path d="M9.3 6.7a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l1-1"/></svg>
+          <span class="hide-compact">Share</span>
+        </button>
+        <button class="top-pill top-pill-icon" id="shortcutsOpenBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+          <span aria-hidden="true">?</span>
         </button>
         <button class="top-pill top-pill-gold" id="presentBtn" type="button" title="Toggle Classroom Fullscreen (F)">
-          <span aria-hidden="true">⛶</span> Present Mode
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>
+          <span>Present Mode</span>
         </button>
       </div>
     </header>
 
     <main class="studio-workspace" id="studioWorkspace">
-      <!-- LEFT / MAIN: 3D STAGE + PROMINENT TRANSPORT + TIMELINE -->
+      <!-- LEFT / MAIN: 3D STAGE + VISUAL DOCK + SINGLE-ROW TRANSPORT -->
       <section class="stage-column" aria-label="Interactive 3D Prayer Stage">
         <div class="stage-card" id="studioStage">
           <!-- Stage Header Bar -->
@@ -59,20 +74,31 @@
             <div class="step-badge">
               <span class="step-badge-num" id="stepNumBadge">01 / 11</span>
               <span class="step-badge-kicker" id="stepKickerBadge">Preparation · Standing</span>
+              <span class="diff-pill" id="diffPill" data-state="agree">All 4 Agree</span>
             </div>
 
             <div class="stage-toggles">
               <button class="stage-chip-btn" id="detailOpenBtn" type="button" title="Open Studio HD anatomical close-up plates (V)">
-                <span aria-hidden="true">◈</span> HD Close-Ups
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><circle cx="5.5" cy="6.2" r="1.2"/><path d="m2.5 11.8 3.4-3.3 2.5 2.4 2.4-2.6 2.7 3.5"/></svg>
+                <span>HD Plates</span>
               </button>
-              <button class="stage-chip-btn is-active" id="guidesBtn" type="button" aria-pressed="true" title="Toggle anatomical guide arrows (G)">
-                <span aria-hidden="true">◎</span> Guides
+              <button class="stage-chip-btn is-active" id="guidesBtn" type="button" aria-pressed="true" title="Toggle anatomical guides &amp; mat contact rings (G)">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></svg>
+                <span>Guides</span>
               </button>
               <button class="stage-chip-btn stage-chip-mistake" id="mistakeBtn" type="button" aria-pressed="false" hidden title="Compare common posture mistake (M)">
-                <span aria-hidden="true">⚠</span> Common Mistake
+                <span aria-hidden="true">⚠</span>
+                <span>Mistake</span>
+              </button>
+              <button class="stage-chip-btn stage-chip-icon" id="themeBtn" type="button" aria-pressed="false" title="Switch lighting mood: Daylight / Lantern (T)" aria-label="Switch lighting mood">
+                <span id="themeIcon" aria-hidden="true">☾</span>
+              </button>
+              <button class="stage-chip-btn stage-chip-icon" id="snapshotBtn" type="button" title="Save HD PNG snapshot of this 3D angle" aria-label="Save snapshot image">
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.2A1.2 1.2 0 0 1 3.2 4h1.6l1-1.5h4.4l1 1.5h1.6A1.2 1.2 0 0 1 14 5.2v7.1a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12.3Z"/><circle cx="8" cy="8.6" r="2.5"/></svg>
               </button>
               <button class="stage-chip-btn stage-chip-fs" id="stageFsBtn" type="button" title="Fullscreen Mode (F · ESC to exit)">
-                <span aria-hidden="true">⛶</span> Fullscreen
+                <span aria-hidden="true">⛶</span>
+                <span>Fullscreen</span>
               </button>
             </div>
           </div>
@@ -81,39 +107,61 @@
           <div class="viewport-wrap" id="viewportWrap">
             <div class="canvas-mount" id="canvasMount" aria-label="Interactive 3D man demonstrating salah"></div>
 
-            <!-- Loading overlay -->
+            <!-- Loading / Error Overlay -->
             <div class="loader-overlay" id="loaderOverlay">
-              <div class="loader-spinner"></div>
+              <div class="loader-spinner" id="loaderSpinner"></div>
               <p id="loaderText">Loading 3D prayer figure…</p>
             </div>
 
-            <!-- Live 3D Anatomical Callout Overlay -->
-            <div class="callout-layer" id="calloutLayer" aria-hidden="true"></div>
+            <!-- Live 3D Anatomical Callout Overlay (cached DOM nodes, zero tearing) -->
+            <div class="callout-layer" id="calloutLayer" aria-hidden="true">
+              <svg class="callout-svg" id="calloutSvg" aria-hidden="true">
+                <defs>
+                  <marker id="callout-arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d4a44" />
+                  </marker>
+                  <marker id="callout-arrow-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b87e1b" />
+                  </marker>
+                  <marker id="callout-arrow-alert" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a12c1f" />
+                  </marker>
+                </defs>
+                <g id="calloutPaths"></g>
+              </svg>
+              <div id="calloutPins"></div>
+            </div>
 
-            <!-- Mistake Alert Banner -->
+            <!-- Mistake vs Correction Alert Banner -->
             <div class="mistake-banner" id="mistakeBanner" hidden>
-              <strong>Common Mistake Preview:</strong>
-              <span id="mistakeBannerText"></span>
+              <div class="mistake-row">
+                <span class="mistake-tag">Avoid</span>
+                <span id="mistakeBannerText"></span>
+              </div>
+              <div class="mistake-row mistake-row-fix" id="mistakeFixRow" hidden>
+                <span class="fix-tag">Correct</span>
+                <span id="mistakeFixText"></span>
+              </div>
             </div>
 
             <!-- Floating Arabic Dhikr Banner inside stage bottom-left -->
-            <div class="dhikr-overlay" aria-live="polite">
+            <div class="dhikr-overlay" id="dhikrOverlay" aria-live="polite">
               <span class="dhikr-arabic" id="overlayArabic" lang="ar">اِسْتَقْبِلِ الْقِبْلَةَ</span>
               <span class="dhikr-sub" id="overlayTranslit">Istiqbāl al-Qiblah &amp; Niyyah</span>
             </div>
 
             <!-- Camera Preset Pills bottom-right -->
-            <div class="camera-bar" role="group" aria-label="Camera angles">
+            <div class="camera-bar" id="cameraBar" role="group" aria-label="Camera angles">
               <button class="cam-btn is-active" data-cam="threeQuarter" type="button">3/4 View</button>
               <button class="cam-btn" data-cam="front" type="button">Front</button>
               <button class="cam-btn" data-cam="side" type="button">Side</button>
               <button class="cam-btn" data-cam="rear" type="button">Rear / Feet</button>
-              <button class="cam-btn" data-cam="feet" type="button">Feet Focus</button>
+              <button class="cam-btn" data-cam="feet" type="button">Feet</button>
               <button class="cam-btn" data-cam="hands" type="button">Hands</button>
               <button class="cam-btn" data-cam="top" type="button">Top</button>
             </div>
 
-            <div class="orbit-hint">Drag to rotate 360° · Scroll to zoom</div>
+            <div class="orbit-hint">Drag to orbit 360° · Scroll to zoom · C to switch view</div>
           </div>
 
           <!-- 11 VISUAL POSTURE ICONS DOCKED AT BOTTOM OF ANIMATION STAGE -->
@@ -133,41 +181,39 @@
               </div>
             </div>
             <button class="foot-zoom-btn" id="quickFeetCamBtn" type="button" title="Zoom directly to close-up view of both feet">
-              🔍 Focus Feet
+              Focus Feet
             </button>
           </div>
 
-          <!-- Progress Scrubber Bar -->
-          <div class="timeline-track" aria-hidden="true">
-            <div class="timeline-fill" id="progressFill"></div>
-          </div>
+          <!-- Clickable 11-Segment Progress Track -->
+          <div class="timeline-segments" id="timelineSegments" role="group" aria-label="Prayer step progress"></div>
 
-          <!-- PROMINENT TRANSPORT BAR -->
+          <!-- CLEAN SINGLE-ROW TRANSPORT BAR -->
           <div class="transport-bar">
             <div class="transport-main">
-              <button class="btn-nav" id="prevBtn" type="button">
+              <button class="btn-nav" id="prevBtn" type="button" title="Previous step (←)">
                 <span aria-hidden="true">◀</span> Prev
               </button>
-              <button class="btn-play" id="playBtn" type="button" aria-pressed="false">
+              <button class="btn-play" id="playBtn" type="button" aria-pressed="false" title="Play / Pause (Space)">
                 <span class="play-glyph" id="playGlyph">▶</span>
                 <span id="playBtnLabel">Play Prayer</span>
               </button>
-              <button class="btn-nav" id="nextBtn" type="button">
+              <button class="btn-nav" id="nextBtn" type="button" title="Next step (→)">
                 Next <span aria-hidden="true">▶</span>
               </button>
               <button class="btn-replay" id="replayBtn" type="button" title="Replay movement transition into this posture (R)">
-                <span aria-hidden="true">↻</span> Replay Move
+                <span aria-hidden="true">↻</span> Replay
               </button>
             </div>
 
             <div class="transport-tools">
               <div class="speed-group" role="group" aria-label="Animation speed">
-                <button class="speed-btn" data-speed="0.5" type="button" title="Slow motion for explaining details">0.5×</button>
+                <button class="speed-btn" data-speed="0.5" type="button" title="Slow motion">0.5×</button>
                 <button class="speed-btn is-active" data-speed="1" type="button">1×</button>
                 <button class="speed-btn" data-speed="1.5" type="button">1.5×</button>
               </div>
-              <button class="btn-tool" id="speakBtn" type="button" title="Speak teaching summary">
-                <span aria-hidden="true">🔊</span> Speak
+              <button class="btn-tool" id="playModeBtn" type="button" title="Cycle playback mode: Sequence / Loop Step / 1-Rakʿah (L)">
+                <span id="playModeLabel">Seq 01–11</span>
               </button>
               <button class="btn-tool" id="resetBtn" type="button" title="Return to Step 01">
                 <span aria-hidden="true">↺</span> Reset
@@ -218,7 +264,10 @@
 
           <div class="recitation-box">
             <div class="recitation-top">
-              <span>Recitation / Dhikr</span>
+              <div class="recite-meta-left">
+                <span>Recitation / Dhikr</span>
+                <span class="recite-count-pill" id="reciteCountPill">Quietly</span>
+              </div>
               <strong id="reciteMeaning">Face the Qiblah &amp; intend the prayer in the heart</strong>
             </div>
             <p class="recite-arabic" id="reciteArabic" lang="ar">اِسْتَقْبِلِ الْقِبْلَةَ</p>
@@ -251,20 +300,20 @@
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="matrixTitle">
         <div class="modal-header">
           <div>
-            <span class="panel-eyebrow">Quick Classroom Reference</span>
+            <span class="panel-eyebrow">Interactive Classroom Reference · Click any school column to apply</span>
             <h2 id="matrixTitle">Four Sunni Schools — Key Posture &amp; Prayer Differences</h2>
           </div>
           <button class="modal-close" id="matrixCloseBtn" type="button" aria-label="Close comparison table">✕</button>
         </div>
         <div class="table-scroll">
-          <table class="fiqh-table">
+          <table class="fiqh-table" id="fiqhTable">
             <thead>
               <tr>
                 <th>Element</th>
-                <th>Ḥanafī</th>
-                <th>Mālikī</th>
-                <th>Shāfiʿī</th>
-                <th>Ḥanbalī</th>
+                <th class="school-col-head" data-school="hanafi" title="Switch 3D figure to Ḥanafī">Ḥanafī</th>
+                <th class="school-col-head" data-school="maliki" title="Switch 3D figure to Mālikī">Mālikī</th>
+                <th class="school-col-head" data-school="shafii" title="Switch 3D figure to Shāfiʿī">Shāfiʿī</th>
+                <th class="school-col-head" data-school="hanbali" title="Switch 3D figure to Ḥanbalī">Ḥanbalī</th>
               </tr>
             </thead>
             <tbody id="matrixBody"></tbody>
@@ -276,28 +325,59 @@
       </div>
     </div>
 
-    <!-- STUDIO HD ANATOMICAL CLOSE-UP MODAL -->
+    <!-- STUDIO HD ANATOMICAL CLOSE-UP MODAL (ALL 7 PLATES + ZOOM + PREV/NEXT) -->
     <div class="modal-backdrop" id="detailModal" hidden>
       <div class="modal-card detail-modal-card" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
         <div class="modal-header">
           <div>
-            <span class="panel-eyebrow">High-Definition Anatomical Teaching Plates</span>
-            <h2 id="detailTitle">Hands, Laps &amp; Sitting Foot Postures</h2>
+            <span class="panel-eyebrow">High-Definition Anatomical Teaching Plates · Click image to zoom</span>
+            <h2 id="detailTitle">Hands, Laps, Qiyām &amp; Sitting Foot Postures</h2>
           </div>
           <button class="modal-close" id="detailCloseBtn" type="button" aria-label="Close HD reference plates">✕</button>
         </div>
         <div class="detail-tabs" id="detailTabs" role="tablist" aria-label="Choose anatomical plate">
-          <button class="detail-tab is-active" data-plate="feet" type="button">Sitting Feet (Iftirāsh · Tawarruk · Iqʿāʾ)</button>
-          <button class="detail-tab" data-plate="hands" type="button">Lap Hands &amp; Tashahhud Grip</button>
-          <button class="detail-tab" data-plate="takbirQiyam" type="button">Takbīr &amp; Qiyām Grip</button>
+          <button class="detail-tab is-active" data-plate="feet" type="button">Sitting Feet</button>
+          <button class="detail-tab" data-plate="hands" type="button">Lap Hands &amp; Grip</button>
+          <button class="detail-tab" data-plate="takbirQiyam" type="button">Takbīr &amp; Qiyām</button>
+          <button class="detail-tab" data-plate="qiyamSujud" type="button">Qiyām &amp; Sujūd Pair</button>
           <button class="detail-tab" data-plate="rukuQawmah" type="button">Rukūʿ &amp; Qawmah</button>
-          <button class="detail-tab" data-plate="sujudBarefoot" type="button">Sujūd (7 Limbs · Toes &amp; Socks)</button>
+          <button class="detail-tab" data-plate="sujudBarefoot" type="button">Sujūd (7 Limbs)</button>
           <button class="detail-tab" data-plate="taslim" type="button">Taslīm Closing</button>
         </div>
-        <div class="detail-stage">
+        <div class="detail-stage" id="detailStage">
+          <button class="detail-nav detail-nav-prev" id="detailPrevBtn" type="button" aria-label="Previous plate">‹</button>
           <img id="detailPlateImg" src="./assets/sitting-feet-guide.jpg" alt="Sitting foot postures anatomical reference" />
+          <button class="detail-nav detail-nav-next" id="detailNextBtn" type="button" aria-label="Next plate">›</button>
+          <span class="zoom-hint-chip" id="zoomHintChip">Click to zoom</span>
         </div>
         <p class="matrix-footnote" id="detailPlateCaption"></p>
+      </div>
+    </div>
+
+    <!-- KEYBOARD SHORTCUTS MODAL -->
+    <div class="modal-backdrop" id="shortcutsModal" hidden>
+      <div class="modal-card shortcuts-modal-card" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+        <div class="modal-header">
+          <div>
+            <span class="panel-eyebrow">Teaching Controls</span>
+            <h2 id="shortcutsTitle">Keyboard Shortcuts</h2>
+          </div>
+          <button class="modal-close" id="shortcutsCloseBtn" type="button" aria-label="Close shortcuts">✕</button>
+        </div>
+        <div class="shortcut-grid">
+          <div class="shortcut-row"><kbd>←</kbd> / <kbd>→</kbd><span>Previous / Next step</span></div>
+          <div class="shortcut-row"><kbd>Space</kbd><span>Play / Pause prayer</span></div>
+          <div class="shortcut-row"><kbd>R</kbd><span>Replay current movement</span></div>
+          <div class="shortcut-row"><kbd>L</kbd><span>Cycle Seq / Loop / 1-Rakʿah</span></div>
+          <div class="shortcut-row"><kbd>1</kbd>–<kbd>5</kbd><span>Compare · Ḥanafī · Mālikī · Shāfiʿī · Ḥanbalī</span></div>
+          <div class="shortcut-row"><kbd>C</kbd><span>Cycle camera preset</span></div>
+          <div class="shortcut-row"><kbd>G</kbd><span>Toggle guides &amp; mat rings</span></div>
+          <div class="shortcut-row"><kbd>M</kbd><span>Toggle Common Mistake</span></div>
+          <div class="shortcut-row"><kbd>V</kbd><span>Open / Close HD Plates</span></div>
+          <div class="shortcut-row"><kbd>T</kbd><span>Daylight / Lantern mood</span></div>
+          <div class="shortcut-row"><kbd>F</kbd><span>Fullscreen / Present Mode</span></div>
+          <div class="shortcut-row"><kbd>Esc</kbd><span>Close modal or exit fullscreen</span></div>
+        </div>
       </div>
     </div>
 

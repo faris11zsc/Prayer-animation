@@ -4,6 +4,15 @@ import { PrayerStage } from './scene.js';
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
+const PREFS_KEY = 'salah_3d_studio_prefs_v1';
+const CAM_ORDER = ['threeQuarter', 'front', 'side', 'rear', 'feet', 'hands', 'top'];
+const PLAY_MODES = [
+  { id: 'seq', label: 'Seq 01–11', title: 'Walk sequentially through Steps 01–11' },
+  { id: 'loop', label: 'Loop Step', title: 'Repeatedly replay the current posture movement' },
+  { id: 'rakah', label: '1-Rakʿah', title: 'Flow continuously through standing, rukūʿ, prostrations, and back up' }
+];
+const RAKAH_FLOW = [0, 1, 2, 3, 4, 5, 6, 7, 2]; // 01 -> 02 -> 03 -> 04 -> 05 -> 06 -> 07 -> 08 -> 03
+
 const STUDIO_PLATES = {
   feet: {
     id: 'feet',
@@ -22,6 +31,12 @@ const STUDIO_PLATES = {
     title: 'Opening Takbīr & Standing Qiyām (Qabḍ vs Sadl)',
     src: './assets/takbir-qiyam-guide.jpg',
     caption: 'Palms open facing the Qiblah during Takbīrat al-Iḥrām, transitioning into right palm grasping the left wrist in Qiyām (Qabḍ) versus hanging at sides (Mālikī Sadl).'
+  },
+  qiyamSujud: {
+    id: 'qiyamSujud',
+    title: 'Qiyām Hand Grip & Sujūd Elbow Alignment',
+    src: './assets/qiyam-sujud-guide.jpg',
+    caption: 'Side-by-side reference pairing right palm gripping the left wrist in Qiyām with flat palms, straight neck, and lifted elbows in Sujūd.'
   },
   rukuQawmah: {
     id: 'rukuQawmah',
@@ -42,6 +57,7 @@ const STUDIO_PLATES = {
     caption: 'Torso and both palms stay still resting flat on the thighs/knees while the head turns calmly to the right shoulder then smoothly to the left (Jumhūr) or once front-right (Mālikī).'
   }
 };
+const PLATE_ORDER = Object.keys(STUDIO_PLATES);
 
 function preferredPlateForStep(stepId) {
   if (stepId === 'niyyah' || stepId === 'takbir' || stepId === 'qiyam') return 'takbirQiyam';
@@ -53,44 +69,126 @@ function preferredPlateForStep(stepId) {
   return 'feet';
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function loadPrefs() {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      schoolId: state.schoolId,
+      speed: state.speed,
+      autoCam: state.autoCam,
+      showGuides: state.showGuides,
+      theme: state.theme
+    }));
+  } catch {}
+}
+
+function readInitialState() {
+  const saved = loadPrefs();
+  const params = new URLSearchParams(window.location.search);
+
+  const stepParam = params.get('step');
+  let stepIndex = 0;
+  if (stepParam) {
+    const idx = PRAYER_STEPS.findIndex((s) => s.id === stepParam || s.num === stepParam.padStart(2, '0'));
+    if (idx >= 0) stepIndex = idx;
+  }
+
+  const schoolParam = params.get('school');
+  const schoolId = (schoolParam && SCHOOLS[schoolParam]) ? schoolParam : (saved.schoolId && SCHOOLS[saved.schoolId] ? saved.schoolId : 'all');
+
+  const camParam = params.get('cam');
+  const autoCam = camParam ? false : (typeof saved.autoCam === 'boolean' ? saved.autoCam : true);
+  const activeCam = (camParam && CAM_ORDER.includes(camParam)) ? camParam : PRAYER_STEPS[stepIndex].defaultCam;
+
+  const footParam = params.get('foot');
+  const sittingOverride = ['auto', 'iftirash', 'tawarruk', 'iqaa'].includes(footParam) ? footParam : 'auto';
+
+  const themeParam = params.get('theme');
+  const theme = (themeParam === 'lantern' || themeParam === 'day')
+    ? themeParam
+    : (saved.theme === 'lantern' ? 'lantern' : 'day');
+
+  const speedVal = Number(saved.speed);
+  const speed = [0.5, 1, 1.5].includes(speedVal) ? speedVal : 1;
+
+  const showGuides = typeof saved.showGuides === 'boolean' ? saved.showGuides : true;
+  const showMistake = params.get('mistake') === '1' && Boolean(PRAYER_STEPS[stepIndex].mistakeLabel);
+
+  return { stepIndex, schoolId, autoCam, activeCam, sittingOverride, theme, speed, showGuides, showMistake };
+}
+
+const init = readInitialState();
+
 const state = {
-  stepIndex: 0,
-  schoolId: 'all',
+  stepIndex: init.stepIndex,
+  schoolId: init.schoolId,
   playing: false,
+  playMode: 'seq',
   playTimer: null,
-  speed: 1,
-  autoCam: true,
-  activeCam: 'threeQuarter',
-  showMistake: false,
-  showGuides: true,
-  sittingOverride: 'auto',
+  speed: init.speed,
+  autoCam: init.autoCam,
+  activeCam: init.activeCam,
+  showMistake: init.showMistake,
+  showGuides: init.showGuides,
+  sittingOverride: init.sittingOverride,
+  theme: init.theme,
   activePlate: 'feet',
+  plateZoomed: false,
   toastTimer: null
 };
 
 const el = {
   studioStage: $('#studioStage'),
+  viewportWrap: $('#viewportWrap'),
   canvasMount: $('#canvasMount'),
   loaderOverlay: $('#loaderOverlay'),
+  loaderSpinner: $('#loaderSpinner'),
   loaderText: $('#loaderText'),
   calloutLayer: $('#calloutLayer'),
+  calloutSvg: $('#calloutSvg'),
+  calloutPaths: $('#calloutPaths'),
+  calloutPins: $('#calloutPins'),
+  dhikrOverlay: $('#dhikrOverlay'),
+  cameraBar: $('#cameraBar'),
   stepNumBadge: $('#stepNumBadge'),
   stepKickerBadge: $('#stepKickerBadge'),
+  diffPill: $('#diffPill'),
   guidesBtn: $('#guidesBtn'),
   mistakeBtn: $('#mistakeBtn'),
+  themeBtn: $('#themeBtn'),
+  themeIcon: $('#themeIcon'),
+  snapshotBtn: $('#snapshotBtn'),
   stageFsBtn: $('#stageFsBtn'),
   mistakeBanner: $('#mistakeBanner'),
   mistakeBannerText: $('#mistakeBannerText'),
+  mistakeFixRow: $('#mistakeFixRow'),
+  mistakeFixText: $('#mistakeFixText'),
   overlayArabic: $('#overlayArabic'),
   overlayTranslit: $('#overlayTranslit'),
-  progressFill: $('#progressFill'),
+  timelineSegments: $('#timelineSegments'),
   prevBtn: $('#prevBtn'),
   playBtn: $('#playBtn'),
   playGlyph: $('#playGlyph'),
   playBtnLabel: $('#playBtnLabel'),
   nextBtn: $('#nextBtn'),
   replayBtn: $('#replayBtn'),
-  speakBtn: $('#speakBtn'),
+  playModeBtn: $('#playModeBtn'),
+  playModeLabel: $('#playModeLabel'),
   resetBtn: $('#resetBtn'),
   positionStrip: $('#positionStrip'),
   schoolTitle: $('#schoolTitle'),
@@ -105,19 +203,29 @@ const el = {
   reciteArabic: $('#reciteArabic'),
   reciteTranslit: $('#reciteTranslit'),
   reciteMeaning: $('#reciteMeaning'),
+  reciteCountPill: $('#reciteCountPill'),
   essentialsList: $('#essentialsList'),
   teacherCueText: $('#teacherCueText'),
   autoCamToggle: $('#autoCamToggle'),
+  shareBtn: $('#shareBtn'),
+  shortcutsOpenBtn: $('#shortcutsOpenBtn'),
+  shortcutsModal: $('#shortcutsModal'),
+  shortcutsCloseBtn: $('#shortcutsCloseBtn'),
   presentBtn: $('#presentBtn'),
   matrixOpenBtn: $('#matrixOpenBtn'),
   matrixModal: $('#matrixModal'),
   matrixCloseBtn: $('#matrixCloseBtn'),
   matrixBody: $('#matrixBody'),
+  fiqhTable: $('#fiqhTable'),
   detailOpenBtn: $('#detailOpenBtn'),
   detailModal: $('#detailModal'),
   detailCloseBtn: $('#detailCloseBtn'),
+  detailStage: $('#detailStage'),
+  detailPrevBtn: $('#detailPrevBtn'),
+  detailNextBtn: $('#detailNextBtn'),
   detailPlateImg: $('#detailPlateImg'),
   detailPlateCaption: $('#detailPlateCaption'),
+  zoomHintChip: $('#zoomHintChip'),
   inlinePlateCard: $('#inlinePlateCard'),
   inlinePlateImg: $('#inlinePlateImg'),
   inlinePlateTitle: $('#inlinePlateTitle'),
@@ -127,6 +235,10 @@ const el = {
 };
 
 let stage = null;
+let calloutPool = [];
+let lastCalloutSig = '';
+let lastReservedW = 0;
+let lastReservedH = 0;
 
 function currentStep() {
   return PRAYER_STEPS[state.stepIndex];
@@ -157,90 +269,153 @@ const DOCK_LABELS = {
   salam: 'Taslīm'
 };
 
-let lastCalloutSig = '';
-
 function renderPositionStrip() {
   el.positionStrip.innerHTML = PRAYER_STEPS.map((step, i) => `
     <button
       class="strip-item${i === state.stepIndex ? ' is-active' : ''}"
       type="button"
       data-index="${i}"
-      title="${step.num} · ${step.short}"
+      title="${escapeHtml(`${step.num} · ${step.short}`)}"
       aria-current="${i === state.stepIndex ? 'step' : 'false'}"
     >
       <span class="strip-thumb-wrap">
-        <img class="strip-thumb" src="./assets/step-${step.num}.jpg" alt="${step.short}" loading="eager" decoding="async" />
+        <img class="strip-thumb" src="./assets/step-${step.num}.jpg" alt="${escapeHtml(step.short)}" loading="eager" decoding="async" />
         <span class="strip-num">${step.num}</span>
       </span>
-      <span class="strip-name">${DOCK_LABELS[step.id] || step.short}</span>
+      <span class="strip-name">${escapeHtml(DOCK_LABELS[step.id] || step.short)}</span>
     </button>
+  `).join('');
+
+  el.timelineSegments.innerHTML = PRAYER_STEPS.map((step, i) => `
+    <button
+      class="timeline-seg"
+      type="button"
+      data-seg-index="${i}"
+      title="${escapeHtml(`${step.num} · ${step.short}`)}"
+      aria-label="Go to step ${step.num}: ${escapeHtml(step.short)}"
+    ></button>
   `).join('');
 }
 
 function renderMatrix() {
   el.matrixBody.innerHTML = FULL_COMPARISON_ROWS.map((row) => `
     <tr>
-      <td>${row.topic}</td>
-      <td>${row.hanafi}</td>
-      <td>${row.maliki}</td>
-      <td>${row.shafii}</td>
-      <td>${row.hanbali}</td>
+      <td>${escapeHtml(row.topic)}</td>
+      <td data-school="hanafi">${escapeHtml(row.hanafi)}</td>
+      <td data-school="maliki">${escapeHtml(row.maliki)}</td>
+      <td data-school="shafii">${escapeHtml(row.shafii)}</td>
+      <td data-school="hanbali">${escapeHtml(row.hanbali)}</td>
     </tr>
   `).join('');
+  syncMatrixHighlight();
 }
 
-function renderCallouts(pins) {
-  if (!state.showGuides || !pins.length) {
-    if (lastCalloutSig !== '' || el.calloutLayer.childElementCount) {
-      el.calloutLayer.innerHTML = '';
+function syncMatrixHighlight() {
+  $$('[data-school]', el.fiqhTable).forEach((cell) => {
+    cell.classList.toggle('is-active-col', cell.dataset.school === state.schoolId);
+  });
+}
+
+/* Cached SVG & DOM callout renderer (zero innerHTML teardown at 60fps) */
+function renderCallouts() {
+  if (!stage || !state.showGuides) {
+    if (lastCalloutSig !== '') {
+      el.calloutLayer.style.visibility = 'hidden';
       lastCalloutSig = '';
     }
     return;
   }
+
+  const dhikrRect = el.dhikrOverlay.offsetParent ? el.dhikrOverlay.offsetHeight : 0;
+  const camRect = el.cameraBar.offsetHeight || 52;
+  const pins = stage.getProjectedCallouts({ dhikrH: dhikrRect, camBarH: camRect });
+
+  if (!pins.length) {
+    if (lastCalloutSig !== '') {
+      el.calloutLayer.style.visibility = 'hidden';
+      lastCalloutSig = '';
+    }
+    return;
+  }
+
   const sig = pins
-    .map((p) => `${Math.round(p.ax * 2)},${Math.round(p.ay * 2)},${Math.round(p.lx * 2)},${Math.round(p.ly * 2)},${p.side},${p.label}`)
+    .map((p) => `${Math.round(p.ax * 2)},${Math.round(p.ay * 2)},${Math.round(p.lx * 2)},${Math.round(p.ly * 2)},${p.side},${p.tone},${p.label}`)
     .join('|');
   if (sig === lastCalloutSig) return;
   lastCalloutSig = sig;
+  el.calloutLayer.style.visibility = 'visible';
 
   const w = pins[0].w || el.calloutLayer.clientWidth || 800;
   const h = pins[0].h || el.calloutLayer.clientHeight || 480;
+  if (w !== lastReservedW || h !== lastReservedH) {
+    el.calloutSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    lastReservedW = w;
+    lastReservedH = h;
+  }
 
-  const pathsAndDots = pins.map((pin) => {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  while (calloutPool.length < pins.length) {
+    const pathEl = document.createElementNS(SVG_NS, 'path');
+    const dotEl = document.createElementNS(SVG_NS, 'circle');
+    dotEl.setAttribute('r', '4.2');
+    el.calloutPaths.appendChild(pathEl);
+    el.calloutPaths.appendChild(dotEl);
+
+    const pillEl = document.createElement('div');
+    el.calloutPins.appendChild(pillEl);
+    calloutPool.push({ pathEl, dotEl, pillEl });
+  }
+
+  for (let i = 0; i < calloutPool.length; i++) {
+    const slot = calloutPool[i];
+    if (i >= pins.length) {
+      slot.pathEl.style.display = 'none';
+      slot.dotEl.style.display = 'none';
+      slot.pillEl.style.display = 'none';
+      continue;
+    }
+    const pin = pins[i];
     const dx = pin.ax - pin.lx;
     const cx1 = pin.lx + dx * 0.48;
     const cx2 = pin.ax - dx * 0.22;
-    const pathD = `M ${pin.lx.toFixed(1)} ${pin.ly.toFixed(1)} C ${cx1.toFixed(1)} ${pin.ly.toFixed(1)}, ${cx2.toFixed(1)} ${pin.ay.toFixed(1)}, ${pin.ax.toFixed(1)} ${pin.ay.toFixed(1)}`;
-    return `
-      <path class="callout-arrow-path tone-${pin.tone}" d="${pathD}" marker-end="url(#callout-arrow-${pin.tone})" />
-      <circle class="callout-anchor-dot tone-${pin.tone}" cx="${pin.ax.toFixed(1)}" cy="${pin.ay.toFixed(1)}" r="4.2" />
-    `;
-  }).join('');
+    const d = `M ${pin.lx.toFixed(1)} ${pin.ly.toFixed(1)} C ${cx1.toFixed(1)} ${pin.ly.toFixed(1)}, ${cx2.toFixed(1)} ${pin.ay.toFixed(1)}, ${pin.ax.toFixed(1)} ${pin.ay.toFixed(1)}`;
 
-  const pills = pins.map((pin) => `
-    <div
-      class="callout-pin tone-${pin.tone} side-${pin.side}"
-      style="left:${pin.lx.toFixed(1)}px;top:${pin.ly.toFixed(1)}px"
-    >${pin.label}</div>
-  `).join('');
+    slot.pathEl.style.display = '';
+    slot.pathEl.setAttribute('class', `callout-arrow-path tone-${pin.tone}`);
+    slot.pathEl.setAttribute('d', d);
+    slot.pathEl.setAttribute('marker-end', `url(#callout-arrow-${pin.tone})`);
 
-  el.calloutLayer.innerHTML = `
-    <svg class="callout-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-      <defs>
-        <marker id="callout-arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d4a44" />
-        </marker>
-        <marker id="callout-arrow-gold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b87e1b" />
-        </marker>
-        <marker id="callout-arrow-alert" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a12c1f" />
-        </marker>
-      </defs>
-      ${pathsAndDots}
-    </svg>
-    ${pills}
-  `;
+    slot.dotEl.style.display = '';
+    slot.dotEl.setAttribute('class', `callout-anchor-dot tone-${pin.tone}`);
+    slot.dotEl.setAttribute('cx', pin.ax.toFixed(1));
+    slot.dotEl.setAttribute('cy', pin.ay.toFixed(1));
+
+    slot.pillEl.style.display = '';
+    slot.pillEl.className = `callout-pin tone-${pin.tone} side-${pin.side}`;
+    slot.pillEl.style.left = `${pin.lx.toFixed(1)}px`;
+    slot.pillEl.style.top = `${pin.ly.toFixed(1)}px`;
+    if (slot.pillEl.textContent !== pin.label) {
+      slot.pillEl.textContent = pin.label;
+    }
+  }
+}
+
+function renderThemeUI() {
+  const isLantern = state.theme === 'lantern';
+  document.body.dataset.theme = state.theme;
+  el.themeBtn.setAttribute('aria-pressed', String(isLantern));
+  el.themeBtn.classList.toggle('is-active', isLantern);
+  el.themeIcon.textContent = isLantern ? '☀' : '☾';
+  el.themeBtn.title = isLantern
+    ? 'Switch to bright Daylight studio (T)'
+    : 'Switch to warm Lantern sanctuary mood (T)';
+}
+
+function renderPlayModeUI() {
+  const mode = PLAY_MODES.find((m) => m.id === state.playMode) || PLAY_MODES[0];
+  el.playModeLabel.textContent = mode.label;
+  el.playModeBtn.title = `${mode.title} (press L to switch)`;
+  el.playModeBtn.classList.toggle('is-mode-special', mode.id !== 'seq');
 }
 
 function renderUI() {
@@ -250,12 +425,30 @@ function renderUI() {
 
   el.stepNumBadge.textContent = `${step.num} / ${String(total).padStart(2, '0')}`;
   el.stepKickerBadge.textContent = step.kicker;
+  el.diffPill.dataset.state = step.differsAcrossSchools ? 'differ' : 'agree';
+  el.diffPill.textContent = step.differsAcrossSchools ? 'Schools Differ' : 'All 4 Agree';
+
   el.overlayArabic.textContent = step.arabic;
   el.overlayTranslit.textContent = step.translit;
-  el.progressFill.style.width = `${((state.stepIndex + 1) / total) * 100}%`;
+
+  // Segmented progress track
+  $$('.timeline-seg').forEach((seg, idx) => {
+    seg.classList.toggle('is-done', idx < state.stepIndex);
+    seg.classList.toggle('is-current', idx === state.stepIndex);
+  });
 
   el.prevBtn.disabled = state.stepIndex === 0;
   el.nextBtn.disabled = state.stepIndex === total - 1;
+
+  // Guides button
+  el.guidesBtn.classList.toggle('is-active', state.showGuides);
+  el.guidesBtn.setAttribute('aria-pressed', String(state.showGuides));
+
+  // Auto-frame button
+  el.autoCamToggle.setAttribute('aria-pressed', String(state.autoCam));
+
+  // Speed buttons
+  $$('.speed-btn').forEach((b) => b.classList.toggle('is-active', Number(b.dataset.speed) === state.speed));
 
   // Common Mistake availability
   if (step.mistakeLabel) {
@@ -270,6 +463,12 @@ function renderUI() {
   if (state.showMistake && step.mistakeLabel) {
     el.mistakeBanner.hidden = false;
     el.mistakeBannerText.textContent = step.mistakeSummary;
+    if (step.mistakeFix) {
+      el.mistakeFixRow.hidden = false;
+      el.mistakeFixText.textContent = step.mistakeFix;
+    } else {
+      el.mistakeFixRow.hidden = true;
+    }
   } else {
     el.mistakeBanner.hidden = true;
   }
@@ -281,8 +480,8 @@ function renderUI() {
   const row = step.schoolRow(school);
   el.schoolLiveLabel.textContent = `${school.short} · ${row.label}`;
   el.schoolLiveText.textContent = row.text;
+  syncMatrixHighlight();
 
-  // Show special rise demo button on First Tashahhud
   el.demoRiseBtn.hidden = step.id !== 'tashahhud1';
 
   $$('.school-tab').forEach((tab) => {
@@ -298,7 +497,8 @@ function renderUI() {
   el.reciteArabic.textContent = step.arabic;
   el.reciteTranslit.textContent = step.translit;
   el.reciteMeaning.textContent = step.meaning;
-  el.essentialsList.innerHTML = step.essentials.map((item) => `<li>${item}</li>`).join('');
+  el.reciteCountPill.textContent = step.dhikrCount || 'Recite';
+  el.essentialsList.innerHTML = step.essentials.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
   el.teacherCueText.textContent = step.teacherCue;
 
   const recPlateId = preferredPlateForStep(step.id);
@@ -329,23 +529,28 @@ function renderUI() {
       btn.classList.toggle('is-active', btn.dataset.footLens === state.sittingOverride);
     });
   }
+
+  renderThemeUI();
+  renderPlayModeUI();
 }
 
 function renderPlayState() {
   el.playBtn.classList.toggle('is-playing', state.playing);
   el.playBtn.setAttribute('aria-pressed', String(state.playing));
   el.playGlyph.textContent = state.playing ? '⏸' : '▶';
-  el.playBtnLabel.textContent = state.playing ? 'Pause Prayer' : 'Play Prayer';
+  el.playBtnLabel.textContent = state.playing ? 'Pause' : 'Play Prayer';
 }
 
 function goToStep(nextIdx, options = {}) {
-  const { fromUser = true } = options;
+  const { fromUser = true, preserveFoot = false } = options;
   const prevStep = currentStep();
   const clamped = Math.max(0, Math.min(PRAYER_STEPS.length - 1, nextIdx));
   state.stepIndex = clamped;
   state.showMistake = false;
-  state.sittingOverride = 'auto';
   const nextStep = currentStep();
+  if (!preserveFoot || !['jalsa', 'tashahhud1', 'tashahhud2'].includes(nextStep.id)) {
+    state.sittingOverride = 'auto';
+  }
 
   if (state.autoCam) {
     state.activeCam = nextStep.defaultCam;
@@ -382,8 +587,17 @@ function scheduleNextPlayStep() {
   const dwellMs = Math.round(1450 / state.speed);
   state.playTimer = setTimeout(() => {
     if (!state.playing) return;
-    const next = state.stepIndex >= PRAYER_STEPS.length - 1 ? 0 : state.stepIndex + 1;
-    goToStep(next, { fromUser: true });
+    if (state.playMode === 'loop') {
+      const step = currentStep();
+      stage?.replayStep(step.id, currentSchool(), state.showMistake);
+    } else if (state.playMode === 'rakah') {
+      const posInFlow = RAKAH_FLOW.indexOf(state.stepIndex);
+      const nextIdx = posInFlow >= 0 ? RAKAH_FLOW[(posInFlow + 1) % RAKAH_FLOW.length] : RAKAH_FLOW[0];
+      goToStep(nextIdx, { fromUser: true });
+    } else {
+      const next = state.stepIndex >= PRAYER_STEPS.length - 1 ? 0 : state.stepIndex + 1;
+      goToStep(next, { fromUser: true });
+    }
     scheduleNextPlayStep();
   }, dwellMs);
 }
@@ -394,9 +608,38 @@ function startPlay() {
   scheduleNextPlayStep();
 }
 
+function togglePlay() {
+  if (state.playing) stopPlay();
+  else startPlay();
+}
+
+function cyclePlayMode() {
+  const idx = PLAY_MODES.findIndex((m) => m.id === state.playMode);
+  const next = PLAY_MODES[(idx + 1) % PLAY_MODES.length];
+  state.playMode = next.id;
+  renderPlayModeUI();
+  showToast(`Mode: ${next.label} — ${next.title}`);
+  if (state.playing) scheduleNextPlayStep();
+}
+
+function setPlateZoom(on, originEvent = null) {
+  state.plateZoomed = Boolean(on);
+  el.detailStage.classList.toggle('is-zoomed', state.plateZoomed);
+  el.zoomHintChip.textContent = state.plateZoomed ? 'Click to reset zoom' : 'Click to zoom';
+  if (state.plateZoomed && originEvent) {
+    const r = el.detailStage.getBoundingClientRect();
+    const xPct = Math.max(0, Math.min(100, ((originEvent.clientX - r.left) / r.width) * 100));
+    const yPct = Math.max(0, Math.min(100, ((originEvent.clientY - r.top) / r.height) * 100));
+    el.detailPlateImg.style.transformOrigin = `${xPct}% ${yPct}%`;
+  } else {
+    el.detailPlateImg.style.transformOrigin = 'center center';
+  }
+}
+
 function selectPlate(plateId) {
   const plate = STUDIO_PLATES[plateId] || STUDIO_PLATES.feet;
   state.activePlate = plate.id;
+  setPlateZoom(false);
   el.detailPlateImg.src = plate.src;
   el.detailPlateImg.alt = plate.title;
   el.detailPlateCaption.textContent = plate.caption;
@@ -405,17 +648,19 @@ function selectPlate(plateId) {
   });
 }
 
+function stepPlate(delta) {
+  const idx = PLATE_ORDER.indexOf(state.activePlate);
+  const nextIdx = (idx + delta + PLATE_ORDER.length) % PLATE_ORDER.length;
+  selectPlate(PLATE_ORDER[nextIdx]);
+}
+
 function openDetailModal(plateId) {
   selectPlate(plateId || preferredPlateForStep(currentStep().id) || state.activePlate);
   el.detailModal.hidden = false;
 }
 
-function togglePlay() {
-  if (state.playing) stopPlay();
-  else startPlay();
-}
-
 function selectSchool(schoolId) {
+  if (!SCHOOLS[schoolId]) return;
   state.schoolId = schoolId;
   state.sittingOverride = 'auto';
   const step = currentStep();
@@ -426,6 +671,7 @@ function selectSchool(schoolId) {
     autoCam: false,
     sittingOverride: 'auto'
   });
+  savePrefs();
   showToast(`${school.name} active`);
 }
 
@@ -449,19 +695,33 @@ function selectFootLens(lens) {
   showToast(names[state.sittingOverride] || names.auto);
 }
 
-function speakStep() {
-  if (!('speechSynthesis' in window)) {
-    showToast('Speech synthesis is unavailable in this browser');
-    return;
-  }
+function toggleTheme() {
+  state.theme = state.theme === 'day' ? 'lantern' : 'day';
+  stage?.setTheme(state.theme);
+  renderThemeUI();
+  lastCalloutSig = '';
+  savePrefs();
+  showToast(state.theme === 'lantern' ? 'Lantern sanctuary lighting' : 'Daylight studio lighting');
+}
+
+async function copyShareLink() {
   const step = currentStep();
-  const school = currentSchool();
-  const text = `${step.title}. ${step.translit}. ${step.summary} ${school.id === 'all' ? '' : `${school.name}: ${step.schoolRow(school).text}`}`;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.rate = 0.92;
-  window.speechSynthesis.speak(u);
-  showToast('Reading step explanation aloud');
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.searchParams.set('step', step.id);
+  url.searchParams.set('school', state.schoolId);
+  if (!state.autoCam) url.searchParams.set('cam', state.activeCam);
+  if (state.sittingOverride !== 'auto') url.searchParams.set('foot', state.sittingOverride);
+  if (state.showMistake) url.searchParams.set('mistake', '1');
+  if (state.theme === 'lantern') url.searchParams.set('theme', 'lantern');
+  const link = url.toString();
+
+  try {
+    await navigator.clipboard.writeText(link);
+    showToast('Direct lesson link copied!');
+  } catch {
+    window.prompt('Copy this lesson link:', link);
+  }
 }
 
 function bindEvents() {
@@ -474,6 +734,7 @@ function bindEvents() {
     goToStep(state.stepIndex + 1);
   });
   el.playBtn.addEventListener('click', togglePlay);
+  el.playModeBtn.addEventListener('click', cyclePlayMode);
   el.replayBtn.addEventListener('click', () => {
     const step = currentStep();
     stage?.replayStep(step.id, currentSchool(), state.showMistake);
@@ -484,7 +745,6 @@ function bindEvents() {
     goToStep(0);
     showToast('Reset to Step 01');
   });
-  el.speakBtn.addEventListener('click', speakStep);
 
   el.demoRiseBtn.addEventListener('click', () => {
     const school = currentSchool();
@@ -502,9 +762,10 @@ function bindEvents() {
     el.guidesBtn.setAttribute('aria-pressed', String(state.showGuides));
     stage?.setGuides(state.showGuides);
     if (!state.showGuides) {
-      el.calloutLayer.innerHTML = '';
+      el.calloutLayer.style.visibility = 'hidden';
       lastCalloutSig = '';
     }
+    savePrefs();
   });
 
   el.mistakeBtn.addEventListener('click', () => {
@@ -518,8 +779,27 @@ function bindEvents() {
     });
   });
 
+  el.themeBtn.addEventListener('click', toggleTheme);
+  el.shareBtn.addEventListener('click', copyShareLink);
+
+  el.snapshotBtn.addEventListener('click', () => {
+    const step = currentStep();
+    const school = currentSchool();
+    const label = school.id === 'all' ? 'All Schools' : school.short;
+    const ok = stage?.captureSnapshot(`Salah Studio Step ${step.num} ${step.short} (${label}).png`);
+    if (ok) showToast('HD snapshot saved as PNG');
+    else showToast('Stage still loading — try again in a moment');
+  });
+
   $$('.school-tab').forEach((tab) => {
     tab.addEventListener('click', () => selectSchool(tab.dataset.school));
+  });
+
+  // Clicking a school header in the comparison table switches live 3D model!
+  $$('.school-col-head', el.fiqhTable).forEach((th) => {
+    th.addEventListener('click', () => {
+      selectSchool(th.dataset.school);
+    });
   });
 
   $$('.cam-btn').forEach((btn) => {
@@ -546,6 +826,7 @@ function bindEvents() {
       $$('.speed-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
       stage?.setSpeed(state.speed);
       if (state.playing) startPlay();
+      savePrefs();
       showToast(`Animation speed: ${state.speed}×`);
     });
   });
@@ -557,9 +838,17 @@ function bindEvents() {
     goToStep(Number(btn.dataset.index));
   });
 
+  el.timelineSegments.addEventListener('click', (e) => {
+    const seg = e.target.closest('[data-seg-index]');
+    if (!seg) return;
+    stopPlay();
+    goToStep(Number(seg.dataset.segIndex));
+  });
+
   el.autoCamToggle.addEventListener('click', () => {
     state.autoCam = !state.autoCam;
     el.autoCamToggle.setAttribute('aria-pressed', String(state.autoCam));
+    savePrefs();
     showToast(state.autoCam ? 'Auto-frame camera enabled' : 'Manual camera locked');
   });
 
@@ -574,13 +863,13 @@ function bindEvents() {
   function syncFullscreenUI() {
     const on = isFullscreenActive();
     if (el.presentBtn) {
-      el.presentBtn.textContent = on ? '✕ Exit Fullscreen' : '⛶ Present Mode';
+      el.presentBtn.lastElementChild.textContent = on ? 'Exit Fullscreen' : 'Present Mode';
     }
     if (el.stageFsBtn) {
       el.stageFsBtn.classList.toggle('is-active', on);
       el.stageFsBtn.innerHTML = on
-        ? '<span aria-hidden="true">✕</span> Exit Fullscreen (ESC)'
-        : '<span aria-hidden="true">⛶</span> Fullscreen';
+        ? '<span aria-hidden="true">✕</span><span>Exit (ESC)</span>'
+        : '<span aria-hidden="true">⛶</span><span>Fullscreen</span>';
     }
     setTimeout(() => stage?.handleResize(), 60);
   }
@@ -590,7 +879,7 @@ function bindEvents() {
     if (nativeFs) {
       try {
         await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      } catch (_) {}
+      } catch {}
       document.body.classList.remove('is-presenting');
       syncFullscreenUI();
       return;
@@ -607,36 +896,50 @@ function bindEvents() {
         await reqFs.call(target);
         syncFullscreenUI();
         return;
-      } catch (_) {
-        // Fallback to full-viewport CSS mode if browser/headless denies requestFullscreen()
-      }
+      } catch {}
     }
     document.body.classList.add('is-presenting');
     syncFullscreenUI();
   }
 
   el.presentBtn.addEventListener('click', toggleFullscreen);
-  if (el.stageFsBtn) el.stageFsBtn.addEventListener('click', toggleFullscreen);
+  el.stageFsBtn.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreenUI);
   document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
 
   el.matrixOpenBtn.addEventListener('click', () => {
+    syncMatrixHighlight();
     el.matrixModal.hidden = false;
   });
-  el.matrixCloseBtn.addEventListener('click', () => {
-    el.matrixModal.hidden = true;
-  });
+  el.matrixCloseBtn.addEventListener('click', () => { el.matrixModal.hidden = true; });
   el.matrixModal.addEventListener('click', (e) => {
     if (e.target === el.matrixModal) el.matrixModal.hidden = true;
   });
 
+  el.shortcutsOpenBtn.addEventListener('click', () => { el.shortcutsModal.hidden = false; });
+  el.shortcutsCloseBtn.addEventListener('click', () => { el.shortcutsModal.hidden = true; });
+  el.shortcutsModal.addEventListener('click', (e) => {
+    if (e.target === el.shortcutsModal) el.shortcutsModal.hidden = true;
+  });
+
   el.detailOpenBtn.addEventListener('click', () => openDetailModal());
   el.inlinePlateCard.addEventListener('click', () => openDetailModal());
-  el.detailCloseBtn.addEventListener('click', () => {
-    el.detailModal.hidden = true;
-  });
+  el.detailCloseBtn.addEventListener('click', () => { el.detailModal.hidden = true; setPlateZoom(false); });
   el.detailModal.addEventListener('click', (e) => {
-    if (e.target === el.detailModal) el.detailModal.hidden = true;
+    if (e.target === el.detailModal) { el.detailModal.hidden = true; setPlateZoom(false); }
+  });
+  el.detailPrevBtn.addEventListener('click', (e) => { e.stopPropagation(); stepPlate(-1); });
+  el.detailNextBtn.addEventListener('click', (e) => { e.stopPropagation(); stepPlate(1); });
+  el.detailStage.addEventListener('click', (e) => {
+    if (e.target.closest('.detail-nav')) return;
+    setPlateZoom(!state.plateZoomed, e);
+  });
+  el.detailStage.addEventListener('mousemove', (e) => {
+    if (!state.plateZoomed) return;
+    const r = el.detailStage.getBoundingClientRect();
+    const xPct = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
+    const yPct = Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100));
+    el.detailPlateImg.style.transformOrigin = `${xPct}% ${yPct}%`;
   });
   $$('.detail-tab').forEach((tab) => {
     tab.addEventListener('click', () => selectPlate(tab.dataset.plate));
@@ -644,15 +947,12 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // Never intercept Ctrl+R, Ctrl+F, Cmd+C, etc.
+
     if (e.key === 'Escape') {
-      if (!el.detailModal.hidden) {
-        el.detailModal.hidden = true;
-        return;
-      }
-      if (!el.matrixModal.hidden) {
-        el.matrixModal.hidden = true;
-        return;
-      }
+      if (!el.shortcutsModal.hidden) { el.shortcutsModal.hidden = true; return; }
+      if (!el.detailModal.hidden) { el.detailModal.hidden = true; setPlateZoom(false); return; }
+      if (!el.matrixModal.hidden) { el.matrixModal.hidden = true; return; }
       const nativeFs = document.fullscreenElement || document.webkitFullscreenElement;
       if (nativeFs) {
         (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch(() => {});
@@ -662,9 +962,17 @@ function bindEvents() {
       if (document.body.classList.contains('is-presenting')) {
         document.body.classList.remove('is-presenting');
         syncFullscreenUI();
-        return;
       }
+      return;
     }
+
+    // Arrow keys browse HD plates when detail modal is open
+    if (!el.detailModal.hidden) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); stepPlate(1); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); stepPlate(-1); return; }
+    }
+
+    const k = e.key.toLowerCase();
     if (e.key === 'ArrowRight') {
       e.preventDefault();
       stopPlay();
@@ -676,16 +984,28 @@ function bindEvents() {
     } else if (e.key === ' ') {
       e.preventDefault();
       togglePlay();
-    } else if (e.key.toLowerCase() === 'r') {
+    } else if (e.key === '?') {
+      el.shortcutsModal.hidden = !el.shortcutsModal.hidden;
+    } else if (k === 'r') {
       el.replayBtn.click();
-    } else if (e.key.toLowerCase() === 'm') {
+    } else if (k === 'l') {
+      cyclePlayMode();
+    } else if (k === 'm') {
       if (!el.mistakeBtn.hidden) el.mistakeBtn.click();
-    } else if (e.key.toLowerCase() === 'g') {
+    } else if (k === 'g') {
       el.guidesBtn.click();
-    } else if (e.key.toLowerCase() === 'v') {
+    } else if (k === 't') {
+      toggleTheme();
+    } else if (k === 'c') {
+      const idx = CAM_ORDER.indexOf(state.activeCam);
+      state.activeCam = CAM_ORDER[(idx + 1) % CAM_ORDER.length];
+      renderUI();
+      stage?.setCameraPreset(state.activeCam);
+      showToast(`Camera: ${state.activeCam === 'threeQuarter' ? '3/4 View' : state.activeCam}`);
+    } else if (k === 'v') {
       if (el.detailModal.hidden) openDetailModal();
-      else el.detailModal.hidden = true;
-    } else if (e.key.toLowerCase() === 'f') {
+      else { el.detailModal.hidden = true; setPlateZoom(false); }
+    } else if (k === 'f') {
       el.presentBtn.click();
     } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
       const map = ['all', 'hanafi', 'maliki', 'shafii', 'hanbali'];
@@ -700,31 +1020,57 @@ renderUI();
 renderPlayState();
 bindEvents();
 
-stage = new PrayerStage(el.canvasMount, {
-  onProgress: (pct) => {
-    el.loaderText.textContent = `Loading 3D prayer figure (${pct}%)…`;
-  },
-  onReady: () => {
-    el.loaderOverlay.hidden = true;
-    stage.setState('niyyah', currentStep().id, currentSchool(), {
-      immediate: true,
-      autoCam: true,
-      camPreset: currentStep().defaultCam
-    });
-    // Quietly cache remaining Studio HD Close-Up plates in background so switching tabs is instant
-    Object.values(STUDIO_PLATES).forEach((plate) => {
-      const preload = new Image();
-      preload.src = plate.src;
-    });
-  },
-  onError: () => {
-    el.loaderText.textContent = 'Could not load 3D figure. Please serve over HTTP/HTTPS.';
-  },
-  onFrame: (pins) => {
-    renderCallouts(pins);
-    if (!stage) return;
-    document.body.dataset.stageBusy = (stage.isBusy() || Boolean(stage.camAnim)) ? '1' : '0';
-    document.body.dataset.stagePose = stage.currentPose || '';
-    document.body.dataset.stageRem = String(stage.queue ? stage.queue.length : 0);
-  }
+// Release WebGL GPU context cleanly on navigation or reload
+window.addEventListener('pagehide', () => {
+  stage?.dispose();
+  stage = null;
 });
+
+try {
+  stage = new PrayerStage(el.canvasMount, {
+    onProgress: (pct) => {
+      el.loaderText.textContent = `Loading 3D prayer figure (${pct}%)…`;
+    },
+    onReady: () => {
+      el.loaderOverlay.hidden = true;
+      stage.setTheme(state.theme);
+      stage.setSpeed(state.speed);
+      stage.setGuides(state.showGuides);
+      stage.setState(currentStep().id, currentStep().id, currentSchool(), {
+        showMistake: state.showMistake,
+        immediate: true,
+        autoCam: true,
+        camPreset: state.activeCam,
+        sittingOverride: state.sittingOverride
+      });
+      // Quietly cache Studio HD plates in background so switching tabs is instant
+      Object.values(STUDIO_PLATES).forEach((plate) => {
+        const preload = new Image();
+        preload.src = plate.src;
+      });
+    },
+    onError: () => {
+      el.loaderSpinner.hidden = true;
+      el.loaderText.textContent = 'Could not load 3D figure. Please serve over HTTP/HTTPS and reload.';
+    },
+    onContextLost: () => {
+      el.loaderOverlay.hidden = false;
+      el.loaderSpinner.hidden = false;
+      el.loaderText.textContent = 'Graphics context paused — restoring 3D view…';
+    },
+    onContextRestored: () => {
+      el.loaderOverlay.hidden = true;
+    },
+    onFrame: () => {
+      renderCallouts();
+      if (!stage) return;
+      document.body.dataset.stageBusy = (stage.isBusy() || Boolean(stage.camAnim)) ? '1' : '0';
+      document.body.dataset.stagePose = stage.currentPose || '';
+      document.body.dataset.stageRem = String(stage.queue ? stage.queue.length : 0);
+    }
+  });
+} catch (err) {
+  console.error('WebGL initialization failed', err);
+  el.loaderSpinner.hidden = true;
+  el.loaderText.textContent = 'WebGL is unavailable in this browser. You can still browse all 7 HD reference plates and the 4-school comparison table.';
+}

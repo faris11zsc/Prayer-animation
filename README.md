@@ -4,15 +4,21 @@ Interactive 3D prayer & jurisprudence teaching lab built with Three.js and real-
 
 ## Features
 
-- **Realistic 3D Articulated Figure (`figure.glb`)**: Full 81-bone humanoid rig in modest white kameez, shalwar, kufi cap, and indoor prayer socks, driven by smooth quaternion interpolation and biomechanical transition waypoints.
-- **11-Step Complete Prayer Walkthrough**: From Niyyah and Takbīrat al-Iḥrām through Qiyām, Rukūʿ, Qawmah, Sujūd, Jalsah, First & Final Tashahhud, and Taslīm.
+- **Realistic 3D Articulated Figure (`figure.glb`)**: Full humanoid rig in modest white kameez, shalwar, kufi cap, and indoor prayer socks, driven by smooth quaternion interpolation and biomechanical transition waypoints (including *jalsat al-istirāḥah* for Shāfiʿī).
+- **Sunlit Islamic Sanctuary Stage**: Procedural travertine tiled floor, woven emerald-and-gold prayer mat with bump-mapped weave and fringes, inlaid brass compass ring, Qiblah Mihrab wall with mashrabiya lattice windows (auto-fading for unobstructed 360° orbit), and PMREM studio lighting with **Daylight** and **Lantern** lighting moods (`T`).
+- **3D Biomechanical Guides (`G`)**: Grounded 7-limb contact rings in Sujūd, foot placement markers in sitting postures, horizontal spine level bar in Rukūʿ, vertical plumb line in Qawmah, and cached SVG leader callouts.
+- **11-Step Complete Prayer Walkthrough**: From Niyyah and Takbīrat al-Iḥrām through Qiyām, Rukūʿ, Qawmah, Sujūd, Jalsah, First & Final Tashahhud, and Taslīm — completely silent (no browser speech/audio).
 - **Live Four-Madhhab Simulation (Ḥanafī, Mālikī, Shāfiʿī, Ḥanbalī)**:
   - **Qiyām**: Below navel (`Ḥanafī` / `Ḥanbalī`), above navel below chest (`Shāfiʿī`), or *sadl* at sides (`Mālikī`).
   - **Rafʿ al-Yadayn**: Opening only (`Ḥanafī` / `Mālikī`), before/after Rukūʿ (`Ḥanbalī`), plus rising after first Tashahhud (`Shāfiʿī`).
   - **Descent to Sujūd (*Nuzūl*)**: Knees-first (`Ḥanafī`, `Shāfiʿī`, `Ḥanbalī`) vs hands-first (`Mālikī`).
-  - **Sitting (*Iftirāsh* vs *Tawarruk*)** & **Tashahhud Index Finger**: Animated live per school.
+  - **Sitting (*Iftirāsh*, *Tawarruk*, *Iqʿāʾ*)** & **Tashahhud Index Finger**: Animated live per school.
   - **Taslīm**: Two salāms (`Ḥanafī`, `Shāfiʿī`, `Ḥanbalī`) vs single front-right salām (`Mālikī`).
-- **Classroom Teaching Tools**: 360° orbit camera + instant presets (`3/4 View`, `Front`, `Side`, `Rear / Feet`, `Hands`, `Top`), `0.5× / 1× / 1.5×` speed controls, Replay Move, toggleable 3D Anatomical Guide Pins, Common Mistake comparison mode, Present Mode (`F`), and a 4-School Comparison Matrix (`Compare All 4 Schools`).
+- **Classroom Teaching Tools**:
+  - Single-row transport bar with `Seq 01–11`, `Loop Step`, and `1-Rakʿah` playback modes (`L`) + `0.5× / 1× / 1.5×` speed.
+  - All 7 Studio HD anatomical close-up plates (`V`) with click-to-zoom and arrow navigation.
+  - Interactive 4-School comparison matrix (highlights active school; click column header to switch live).
+  - Direct lesson share links (`?step=...&school=...&cam=...&foot=...&theme=...`), HD PNG snapshots, `localStorage` preferences, Common Mistake vs Correction banners (`M`), Present/Fullscreen mode (`F`), and keyboard shortcuts modal (`?`).
 
 ## Credits & References
 

@@ -355,6 +355,14 @@ export class PrayerRig {
     this.applyFingers('R', isPoint ? 'tashahhud_point' : 'relaxed', -5);
   }
 
+  // Pre-allocated scratch helpers to avoid GC churn inside 60fps loops
+  getBoneWorldPos(name, out) {
+    const b = this.bones[name];
+    if (!b) return null;
+    b.getWorldPosition(out);
+    return out;
+  }
+
   captureSnapshot() {
     const quats = {};
     for (const name of ALL_TRACKED_BONES) {
@@ -825,6 +833,14 @@ export function buildTransitionSequence(fromStepId, toStepId, school, showMistak
   }
   if ((fromStepId === 'sujud1' || fromStepId === 'sujud2' || fromStepId === 'jalsa' || fromStepId === 'tashahhud1' || fromStepId === 'tashahhud2' || fromStepId === 'salam') &&
       (toStepId === 'niyyah' || toStepId === 'takbir' || toStepId === 'qiyam' || toStepId === 'qawmah')) {
+    if ((fromStepId === 'sujud2' || fromStepId === 'sujud1') && toStepId === 'qiyam' && school.jalsatIstirahah) {
+      return [
+        { pose: 'sujud_approach', duration: 0.38 },
+        { pose: 'jalsa_iftirash', duration: 0.62 },
+        { pose: 'descend_knees', duration: 0.62 },
+        { pose: endPose, duration: 0.80 }
+      ];
+    }
     return [
       { pose: 'descend_knees', duration: 0.72 },
       { pose: endPose, duration: 0.85 }
